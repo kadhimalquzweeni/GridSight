@@ -15,6 +15,7 @@ dependencies = [
     "pandas>=2.0",
     "pyproj>=3.6",
     "scipy>=1.11",
+    "scipy>=1.11",
     "shapely>=2.0",
 ]
 

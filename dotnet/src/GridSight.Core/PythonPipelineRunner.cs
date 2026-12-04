@@ -46,6 +46,10 @@ public sealed class PythonPipelineRunner(string workingDirectory)
                 startInfo.ArgumentList.Add(classification.ToString(CultureInfo.InvariantCulture));
             startInfo.ArgumentList.Add("--chunk-size");
             startInfo.ArgumentList.Add(options.ChunkSize.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("--ground-class");
+            startInfo.ArgumentList.Add(options.GroundClass.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("--ground-search-distance");
+            startInfo.ArgumentList.Add(options.GroundSearchDistance.ToString("R", CultureInfo.InvariantCulture));
         }
 
         startInfo.ArgumentList.Add("--output");

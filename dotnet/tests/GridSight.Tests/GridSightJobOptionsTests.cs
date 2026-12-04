@@ -45,6 +45,15 @@ public sealed class GridSightJobOptionsTests
     }
 
     [Fact]
+    public void JobRejectsInvalidGroundReferenceSettings()
+    {
+        var options = new GridSightJobOptions { CorridorPath = "corridor.geojson", PointCloudPath = "vegetation.las", GroundClass = 300, GroundSearchDistance = 0 };
+        var errors = options.Validate();
+        Assert.Contains(errors, error => error.Contains("GroundClass"));
+        Assert.Contains(errors, error => error.Contains("GroundSearchDistance"));
+    }
+
+    [Fact]
     public void JobRejectsInvalidPointCloudSettings()
     {
         var options = new GridSightJobOptions { CorridorPath = "corridor.geojson", PointCloudPath = "vegetation.las", ChunkSize = 0, VegetationClasses = [3, 3, 300] };
