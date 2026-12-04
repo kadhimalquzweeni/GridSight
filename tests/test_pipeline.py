@@ -48,6 +48,15 @@ def test_spatial_analysis_adds_distance_and_band(tmp_path):
     assert result.loc[0, "distance_band"] == "5-10 m"
 
 
+def test_proximity_helper_rejects_mismatched_crs():
+    import geopandas as gpd
+    from gridsight_pipeline.spatial_analysis import add_corridor_proximity_metrics
+    observations = gpd.GeoDataFrame({"corridor_id": [0]}, geometry=[Point(0, 0)], crs="EPSG:4326")
+    corridors = gpd.GeoDataFrame(geometry=[LineString([(0, 0), (1, 1)])], crs="EPSG:3857")
+    with pytest.raises(ValueError, match="same defined CRS"):
+        add_corridor_proximity_metrics(observations, corridors, "corridor_id")
+
+
 def test_visual_report_contains_embedded_map_and_tables(tmp_path):
     from gridsight_pipeline.reporting import generate_visual_report
     corridor = tmp_path / "corridor.geojson"

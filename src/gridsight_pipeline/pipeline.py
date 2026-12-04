@@ -204,6 +204,7 @@ def analyse_corridor(
         "observations_0_to_5m": int((matches["distance_band"] == "0-5 m").sum()),
         "observations_5_to_10m": int((matches["distance_band"] == "5-10 m").sum()),
         "observations_10_to_25m": int((matches["distance_band"] == "10-25 m").sum()),
+        "observations_25_plus_m": int((matches["distance_band"] == "25+ m").sum()),
     }
     pd.DataFrame([summary]).to_csv(csv_path, index=False)
 

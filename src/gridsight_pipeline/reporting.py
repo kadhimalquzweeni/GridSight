@@ -48,7 +48,7 @@ def generate_visual_report(corridor_path: str | Path, observation_geojson_path: 
     tables = []
     csv_files = [Path(path) for path in summary_paths] if summary_paths is not None else sorted(output.glob("*.csv"))
     for csv_path in csv_files:
-        if not csv_path.is_absolute():
+        if not csv_path.is_absolute() and not csv_path.is_file():
             csv_path = output / csv_path
         if not csv_path.is_file():
             raise FileNotFoundError(f"Summary CSV does not exist: {csv_path}")
