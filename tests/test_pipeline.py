@@ -29,6 +29,12 @@ def test_pipeline_exports_only_nearby_observations(tmp_path):
     assert count == 1
     assert geojson.exists() and csv.exists()
     assert gpd.read_file(geojson)["observation_id"].tolist() == ["near"]
+    corridor_summary = tmp_path / "out" / "corridor_summary.csv"
+    assert corridor_summary.is_file()
+    import pandas as pd
+    corridor_rows = pd.read_csv(corridor_summary)
+    assert corridor_rows.loc[0, "observations_within_buffer"] == 1
+    assert corridor_rows.loc[0, "observations_5_to_10m"] == 1
 
 
 def test_pipeline_rejects_non_positive_buffer(tmp_path):
