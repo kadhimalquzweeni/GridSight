@@ -207,12 +207,19 @@
                     <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="18">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <DockPanel Margin="0,0,0,14">
+                            <DockPanel Margin="0,0,0,14" LastChildFill="False">
+                                <Button Content="↻  Refresh"
+                                        DockPanel.Dock="Right"
+                                        Width="108" Height="32"
+                                        MinWidth="0" MinHeight="30"
+                                        Padding="8,4" Margin="0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Click="RefreshHistory_Click"/>
                                 <StackPanel>
                                     <TextBlock Text="ANALYSIS HISTORY" FontSize="11" FontWeight="Bold"/>
                                     <TextBlock Text="Run records loaded from the configured analysis database." Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <Button Content="↻  Refresh" DockPanel.Dock="Right" Click="RefreshHistory_Click"/>
                             </DockPanel>
                             <DataGrid x:Name="HistoryGrid" Grid.Row="1" AlternationCount="2" SelectionMode="Single">
                                 <DataGrid.Columns>
