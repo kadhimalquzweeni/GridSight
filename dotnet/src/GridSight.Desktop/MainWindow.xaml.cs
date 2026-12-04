@@ -24,8 +24,27 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WireViewEvents();
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
+    }
+
+    private void WireViewEvents()
+    {
+        DashboardView.RefreshDashboardButton.Click += RefreshDashboard_Click;
+        DashboardView.ViewHistoryButton.Click += HistoryNavButton_Click;
+        AnalysisView.BrowseCorridorButton.Click += BrowseCorridor_Click;
+        AnalysisView.BrowseInputButton.Click += BrowseInput_Click;
+        AnalysisView.InputTypeCombo.SelectionChanged += InputTypeCombo_SelectionChanged;
+        AnalysisView.RunButton.Click += RunAnalysis_Click;
+        AnalysisView.CancelButton.Click += CancelRun_Click;
+        TerminalView.StartTerminalButton.Click += StartTerminal_Click;
+        TerminalView.CopyTerminalOutputButton.Click += CopyTerminalOutput_Click;
+        TerminalView.ClearTerminalOutputButton.Click += ClearTerminalOutput_Click;
+        TerminalView.StopTerminalButton.Click += StopTerminal_Click;
+        TerminalView.RunTerminalCommandButton.Click += RunTerminalCommand_Click;
+        TerminalView.TerminalCommandBox.KeyDown += TerminalCommandBox_KeyDown;
+        HistoryView.RefreshHistoryButton.Click += RefreshHistory_Click;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -35,12 +54,12 @@ public partial class MainWindow : Window
             _repositoryRoot = FindRepositoryRoot();
             _configurationPath = Path.Combine(_repositoryRoot, "dotnet", "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
-            CorridorPathBox.Text = _configuration.Job.CorridorPath;
-            InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
-            InputTypeCombo.SelectedIndex = string.IsNullOrWhiteSpace(_configuration.Job.VegetationPath) ? 1 : 0;
-            BufferMetersBox.Text = _configuration.Job.BufferMeters.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            OutputDirectoryBox.Text = _configuration.Job.OutputDirectory;
-            ProviderText.Text = _configuration.DatabaseProvider;
+            AnalysisView.CorridorPathBox.Text = _configuration.Job.CorridorPath;
+            AnalysisView.InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
+            AnalysisView.InputTypeCombo.SelectedIndex = string.IsNullOrWhiteSpace(_configuration.Job.VegetationPath) ? 1 : 0;
+            AnalysisView.BufferMetersBox.Text = _configuration.Job.BufferMeters.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            AnalysisView.OutputDirectoryBox.Text = _configuration.Job.OutputDirectory;
+            DashboardView.ProviderText.Text = _configuration.DatabaseProvider;
             DatabaseStatusText.Text = $"{_configuration.DatabaseProvider} configured";
             PythonStatusText.Text = $"Python: {ResolvePythonExecutable()}";
             await RefreshDashboardAsync();
@@ -48,7 +67,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             DatabaseStatusText.Text = "Configuration unavailable";
-            ConsoleOutputBox.Text = exception.ToString();
+            AnalysisView.ConsoleOutputBox.Text = exception.ToString();
             ShowError("GridSight startup", exception);
         }
     }
@@ -105,21 +124,21 @@ public partial class MainWindow : Window
 
     private GridSightJobOptions BuildJobOptions()
     {
-        var corridor = CorridorPathBox.Text.Trim();
-        var input = InputPathBox.Text.Trim();
+        var corridor = AnalysisView.CorridorPathBox.Text.Trim();
+        var input = AnalysisView.InputPathBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(corridor) || string.IsNullOrWhiteSpace(input))
             throw new InvalidOperationException("Select a corridor file and an analysis input file.");
-        if (!double.TryParse(BufferMetersBox.Text, System.Globalization.NumberStyles.Float,
+        if (!double.TryParse(AnalysisView.BufferMetersBox.Text, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var buffer) || !double.IsFinite(buffer) || buffer <= 0)
             throw new InvalidOperationException("Buffer distance must be a number greater than zero.");
 
-        var isLidar = InputTypeCombo.SelectedIndex == 1;
+        var isLidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
         return new GridSightJobOptions
         {
             CorridorPath = corridor,
             VegetationPath = isLidar ? null : input,
             PointCloudPath = isLidar ? input : null,
-            OutputDirectory = OutputDirectoryBox.Text.Trim(),
+            OutputDirectory = AnalysisView.OutputDirectoryBox.Text.Trim(),
             BufferMeters = buffer,
             VegetationClasses = _configuration!.Job.VegetationClasses,
             ChunkSize = _configuration.Job.ChunkSize,
@@ -154,7 +173,7 @@ public partial class MainWindow : Window
             _isRunning = true;
             _runCancellation = new CancellationTokenSource();
             SetRunningState(true);
-            ConsoleOutputBox.Clear();
+            AnalysisView.ConsoleOutputBox.Clear();
             AppendConsole($"GridSight run {runId}");
             AppendConsole($"Input type: {inputType}");
             AppendConsole($"Database: {_configuration.DatabaseProvider}");
@@ -186,7 +205,7 @@ public partial class MainWindow : Window
                 await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, status, exitCode,
                     standardOutput, standardError, artifacts);
                 AppendConsole(exitCode == 0 ? $"Run completed successfully. Run ID: {runId}" : $"Run failed with exit code {exitCode}.");
-                RunStatusText.Text = exitCode == 0 ? "Analysis completed successfully" : $"Analysis failed (exit {exitCode})";
+                AnalysisView.RunStatusText.Text = exitCode == 0 ? "Analysis completed successfully" : $"Analysis failed (exit {exitCode})";
                 if (exitCode == 0)
                 {
                     LoadMapPreview(outputDirectory);
@@ -199,7 +218,7 @@ public partial class MainWindow : Window
                 await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, "Cancelled", null,
                     standardOutput, standardError, []);
                 AppendConsole(standardError);
-                RunStatusText.Text = "Analysis cancelled";
+                AnalysisView.RunStatusText.Text = "Analysis cancelled";
             }
             catch (Exception exception)
             {
@@ -211,7 +230,7 @@ public partial class MainWindow : Window
                 }
                 catch (Exception persistenceException) { AppendConsole($"Could not persist failure: {persistenceException.Message}"); }
                 AppendConsole($"ERROR: {exception.Message}");
-                RunStatusText.Text = "Analysis failed";
+                AnalysisView.RunStatusText.Text = "Analysis failed";
             }
             await RefreshDashboardAsync();
             await RefreshHistoryAsync();
@@ -219,7 +238,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             ShowError("Unable to start analysis", exception);
-            RunStatusText.Text = "Ready to analyse";
+            AnalysisView.RunStatusText.Text = "Ready to analyse";
         }
         finally
         {
@@ -245,17 +264,17 @@ public partial class MainWindow : Window
 
     private void SetRunningState(bool running)
     {
-        RunButton.IsEnabled = !running;
-        CancelButton.IsEnabled = running;
-        RunProgressBar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        RunProgressBar.IsIndeterminate = running;
-        RunStatusText.Text = running ? "Processing corridor data…" : RunStatusText.Text;
+        AnalysisView.RunButton.IsEnabled = !running;
+        AnalysisView.CancelButton.IsEnabled = running;
+        AnalysisView.RunProgressBar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        AnalysisView.RunProgressBar.IsIndeterminate = running;
+        AnalysisView.RunStatusText.Text = running ? "Processing corridor data…" : AnalysisView.RunStatusText.Text;
     }
 
     private void AppendConsole(string text)
     {
-        ConsoleOutputBox.AppendText(text.TrimEnd() + Environment.NewLine);
-        ConsoleOutputBox.ScrollToEnd();
+        AnalysisView.ConsoleOutputBox.AppendText(text.TrimEnd() + Environment.NewLine);
+        AnalysisView.ConsoleOutputBox.ScrollToEnd();
     }
 
     private async Task RefreshDashboardAsync()
@@ -264,10 +283,10 @@ public partial class MainWindow : Window
         {
             var repository = await GetRepositoryAsync();
             var runs = await repository.GetRecentRunsAsync(100);
-            TotalRunsText.Text = runs.Count.ToString();
-            LatestStatusText.Text = runs.FirstOrDefault()?.Status ?? "No runs yet";
-            ProviderText.Text = _configuration!.DatabaseProvider;
-            RecentRunsList.ItemsSource = runs.Take(6).ToArray();
+            DashboardView.TotalRunsText.Text = runs.Count.ToString();
+            DashboardView.LatestStatusText.Text = runs.FirstOrDefault()?.Status ?? "No runs yet";
+            DashboardView.ProviderText.Text = _configuration!.DatabaseProvider;
+            DashboardView.RecentRunsList.ItemsSource = runs.Take(6).ToArray();
             DatabaseStatusText.Text = $"{_configuration.DatabaseProvider} connected";
             var outputDirectory = Path.IsPathRooted(_configuration.Job.OutputDirectory)
                 ? _configuration.Job.OutputDirectory
@@ -286,9 +305,9 @@ public partial class MainWindow : Window
         var mapPath = Path.Combine(outputDirectory, "corridor_map.png");
         if (!File.Exists(mapPath))
         {
-            MapPreviewImage.Visibility = Visibility.Collapsed;
-            MapPlaceholder.Visibility = Visibility.Visible;
-            MapPathText.Text = "No generated map found";
+            DashboardView.MapPreviewImage.Visibility = Visibility.Collapsed;
+            DashboardView.MapPlaceholder.Visibility = Visibility.Visible;
+            DashboardView.MapPathText.Text = "No generated map found";
             return;
         }
         var bitmap = new BitmapImage();
@@ -297,16 +316,16 @@ public partial class MainWindow : Window
         bitmap.UriSource = new Uri(mapPath, UriKind.Absolute);
         bitmap.EndInit();
         bitmap.Freeze();
-        MapPreviewImage.Source = bitmap;
-        MapPreviewImage.Visibility = Visibility.Visible;
-        MapPlaceholder.Visibility = Visibility.Collapsed;
-        MapPathText.Text = mapPath;
+        DashboardView.MapPreviewImage.Source = bitmap;
+        DashboardView.MapPreviewImage.Visibility = Visibility.Visible;
+        DashboardView.MapPlaceholder.Visibility = Visibility.Collapsed;
+        DashboardView.MapPathText.Text = mapPath;
     }
 
     private async Task RefreshHistoryAsync()
     {
         var repository = await GetRepositoryAsync();
-        HistoryGrid.ItemsSource = await repository.GetRecentRunsAsync(100);
+        HistoryView.HistoryGrid.ItemsSource = await repository.GetRecentRunsAsync(100);
     }
 
     private async void RefreshHistory_Click(object sender, RoutedEventArgs e)
@@ -319,48 +338,48 @@ public partial class MainWindow : Window
 
     private void DashboardNavButton_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPage.Visibility = Visibility.Visible;
-        AnalysisPage.Visibility = Visibility.Collapsed;
-        HistoryPage.Visibility = Visibility.Collapsed;
-        TerminalPage.Visibility = Visibility.Collapsed;
+        DashboardView.Visibility = Visibility.Visible;
+        AnalysisView.Visibility = Visibility.Collapsed;
+        HistoryView.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / OVERVIEW", "Corridor overview", "Monitor analysis activity and inspect generated geospatial outputs.");
         _ = RefreshDashboardAsync();
     }
 
     private void AnalysisNavButton_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPage.Visibility = Visibility.Collapsed;
-        AnalysisPage.Visibility = Visibility.Visible;
-        HistoryPage.Visibility = Visibility.Collapsed;
-        TerminalPage.Visibility = Visibility.Collapsed;
+        DashboardView.Visibility = Visibility.Collapsed;
+        AnalysisView.Visibility = Visibility.Visible;
+        HistoryView.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / ANALYSIS", "New corridor analysis", "Configure a vector or LiDAR workflow using the existing Python engine.");
     }
 
     private void HistoryNavButton_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPage.Visibility = Visibility.Collapsed;
-        AnalysisPage.Visibility = Visibility.Collapsed;
-        HistoryPage.Visibility = Visibility.Visible;
-        TerminalPage.Visibility = Visibility.Collapsed;
+        DashboardView.Visibility = Visibility.Collapsed;
+        AnalysisView.Visibility = Visibility.Collapsed;
+        HistoryView.Visibility = Visibility.Visible;
+        TerminalView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / RECORDS", "Analysis history", "Review previous processing runs and their execution status.");
         _ = RefreshHistoryAsync();
     }
 
     private async void TerminalNavButton_Click(object sender, RoutedEventArgs e)
     {
-        DashboardPage.Visibility = Visibility.Collapsed;
-        AnalysisPage.Visibility = Visibility.Collapsed;
-        HistoryPage.Visibility = Visibility.Collapsed;
-        TerminalPage.Visibility = Visibility.Visible;
+        DashboardView.Visibility = Visibility.Collapsed;
+        AnalysisView.Visibility = Visibility.Collapsed;
+        HistoryView.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Visible;
         SetPageHeader("WORKSPACE / TOOLS", "PowerShell terminal", "Run local development, Docker, Python and .NET commands without leaving GridSight.");
         await StartTerminalAsync();
-        TerminalCommandBox.Focus();
+        TerminalView.TerminalCommandBox.Focus();
     }
 
     private async void StartTerminal_Click(object sender, RoutedEventArgs e)
     {
         await StartTerminalAsync();
-        TerminalCommandBox.Focus();
+        TerminalView.TerminalCommandBox.Focus();
     }
 
     private async Task StartTerminalAsync()
@@ -404,7 +423,7 @@ public partial class MainWindow : Window
             _terminalProcess = process;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            TerminalWorkingDirectoryText.Text = $"PowerShell  •  {startInfo.WorkingDirectory}";
+            TerminalView.TerminalWorkingDirectoryText.Text = $"PowerShell  •  {startInfo.WorkingDirectory}";
             AppendTerminalOutput("GridSight integrated PowerShell");
             AppendTerminalOutput("Commands run in the repository directory. Environment changes apply to this terminal session.");
             AppendTerminalOutput(string.Empty);
@@ -414,7 +433,7 @@ public partial class MainWindow : Window
         {
             process.Dispose();
             _terminalProcess = null;
-            TerminalWorkingDirectoryText.Text = "PowerShell unavailable";
+            TerminalView.TerminalWorkingDirectoryText.Text = "PowerShell unavailable";
             AppendTerminalOutput($"Unable to start PowerShell: {exception.Message}");
         }
     }
@@ -429,7 +448,7 @@ public partial class MainWindow : Window
         }
 
         _terminalCommandRunning = true;
-        TerminalRunButton.IsEnabled = false;
+        TerminalView.TerminalRunButton.IsEnabled = false;
         try
         {
             if (echoCommand)
@@ -451,16 +470,16 @@ public partial class MainWindow : Window
         finally
         {
             _terminalCommandRunning = false;
-            TerminalRunButton.IsEnabled = true;
-            TerminalCommandBox.Focus();
+            TerminalView.TerminalRunButton.IsEnabled = true;
+            TerminalView.TerminalCommandBox.Focus();
         }
     }
 
     private async void RunTerminalCommand_Click(object sender, RoutedEventArgs e)
     {
-        var command = TerminalCommandBox.Text.Trim();
+        var command = TerminalView.TerminalCommandBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(command)) return;
-        TerminalCommandBox.Clear();
+        TerminalView.TerminalCommandBox.Clear();
         await SendTerminalCommandAsync(command);
     }
 
@@ -473,25 +492,25 @@ public partial class MainWindow : Window
 
     private async Task RunTerminalCommand_ClickAsync()
     {
-        var command = TerminalCommandBox.Text.Trim();
+        var command = TerminalView.TerminalCommandBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(command)) return;
-        TerminalCommandBox.Clear();
+        TerminalView.TerminalCommandBox.Clear();
         await SendTerminalCommandAsync(command);
     }
 
     private void AppendTerminalOutput(string text)
     {
-        TerminalOutputBox.AppendText(text + Environment.NewLine);
-        TerminalOutputBox.ScrollToEnd();
+        TerminalView.TerminalOutputBox.AppendText(text + Environment.NewLine);
+        TerminalView.TerminalOutputBox.ScrollToEnd();
     }
 
     private void CopyTerminalOutput_Click(object sender, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(TerminalOutputBox.Text); }
+        try { Clipboard.SetText(TerminalView.TerminalOutputBox.Text); }
         catch (Exception exception) { AppendTerminalOutput($"Unable to copy output: {exception.Message}"); }
     }
 
-    private void ClearTerminalOutput_Click(object sender, RoutedEventArgs e) => TerminalOutputBox.Clear();
+    private void ClearTerminalOutput_Click(object sender, RoutedEventArgs e) => TerminalView.TerminalOutputBox.Clear();
 
     private void StopTerminal_Click(object sender, RoutedEventArgs e)
     {
@@ -501,7 +520,7 @@ public partial class MainWindow : Window
                 _terminalProcess.Kill(entireProcessTree: true);
             _terminalProcess?.Dispose();
             _terminalProcess = null;
-            TerminalWorkingDirectoryText.Text = "PowerShell stopped";
+            TerminalView.TerminalWorkingDirectoryText.Text = "PowerShell stopped";
             AppendTerminalOutput("PowerShell session stopped.");
         }
         catch (Exception exception) { AppendTerminalOutput($"Unable to stop PowerShell: {exception.Message}"); }
@@ -516,28 +535,28 @@ public partial class MainWindow : Window
 
     private void InputTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (VegetationLabel is null || InputPathBox is null) return;
-        var lidar = InputTypeCombo.SelectedIndex == 1;
-        VegetationLabel.Text = lidar ? "LiDAR point cloud (LAS / LAZ)" : "Vegetation dataset (GeoJSON)";
-        if (lidar && InputPathBox.Text.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)) InputPathBox.Text = string.Empty;
-        if (!lidar && (InputPathBox.Text.EndsWith(".las", StringComparison.OrdinalIgnoreCase) || InputPathBox.Text.EndsWith(".laz", StringComparison.OrdinalIgnoreCase))) InputPathBox.Text = string.Empty;
+        if (AnalysisView.VegetationLabel is null || AnalysisView.InputPathBox is null) return;
+        var lidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
+        AnalysisView.VegetationLabel.Text = lidar ? "LiDAR point cloud (LAS / LAZ)" : "Vegetation dataset (GeoJSON)";
+        if (lidar && AnalysisView.InputPathBox.Text.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)) AnalysisView.InputPathBox.Text = string.Empty;
+        if (!lidar && (AnalysisView.InputPathBox.Text.EndsWith(".las", StringComparison.OrdinalIgnoreCase) || AnalysisView.InputPathBox.Text.EndsWith(".laz", StringComparison.OrdinalIgnoreCase))) AnalysisView.InputPathBox.Text = string.Empty;
     }
 
     private void BrowseCorridor_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "Select corridor GeoJSON", Filter = "GeoJSON files (*.geojson;*.json)|*.geojson;*.json|All files (*.*)|*.*" };
-        if (dialog.ShowDialog(this) == true) CorridorPathBox.Text = MakeRepositoryRelative(dialog.FileName);
+        if (dialog.ShowDialog(this) == true) AnalysisView.CorridorPathBox.Text = MakeRepositoryRelative(dialog.FileName);
     }
 
     private void BrowseInput_Click(object sender, RoutedEventArgs e)
     {
-        var lidar = InputTypeCombo.SelectedIndex == 1;
+        var lidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
         var dialog = new OpenFileDialog
         {
             Title = lidar ? "Select LAS / LAZ point cloud" : "Select vegetation GeoJSON",
             Filter = lidar ? "LiDAR files (*.las;*.laz)|*.las;*.laz|All files (*.*)|*.*" : "GeoJSON files (*.geojson;*.json)|*.geojson;*.json|All files (*.*)|*.*"
         };
-        if (dialog.ShowDialog(this) == true) InputPathBox.Text = MakeRepositoryRelative(dialog.FileName);
+        if (dialog.ShowDialog(this) == true) AnalysisView.InputPathBox.Text = MakeRepositoryRelative(dialog.FileName);
     }
 
     private string MakeRepositoryRelative(string path)
@@ -552,7 +571,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var output = OutputDirectoryBox.Text;
+            var output = AnalysisView.OutputDirectoryBox.Text;
             var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
             var path = Path.IsPathRooted(output) ? output : Path.GetFullPath(Path.Combine(workingDirectory, output));
             Directory.CreateDirectory(path);
@@ -565,7 +584,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var output = OutputDirectoryBox.Text;
+            var output = AnalysisView.OutputDirectoryBox.Text;
             var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
             var path = Path.Combine(Path.IsPathRooted(output) ? output : Path.GetFullPath(Path.Combine(workingDirectory, output)), "report.html");
             if (!File.Exists(path)) throw new FileNotFoundException("No HTML report has been generated yet.", path);
