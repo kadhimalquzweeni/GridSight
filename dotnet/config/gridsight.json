@@ -1,5 +1,6 @@
 {
   "pythonWorkingDirectory": "../..",
+  "databasePath": "../data/gridsight.db",
   "job": {
     "corridorPath": "sample-data/corridor.geojson",
     "vegetationPath": "sample-data/vegetation.geojson",

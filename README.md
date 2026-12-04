@@ -14,17 +14,23 @@ GridSight reads LAS and LAZ point clouds using laspy. It requires a CRS in the L
 
 ## Milestone 3: .NET CLI and reusable library
 
-The dotnet directory contains a .NET 8 solution:
+The dotnet directory contains a .NET 8 solution. GridSight.Core validates job configuration and provides a reusable process runner; GridSight.Cli loads JSON configuration and runs the Python pipeline; GridSight.Tests contains xUnit tests. Python remains responsible for geospatial operations while .NET owns job configuration and process lifecycle.
 
-- **GridSight.Core** validates job configuration and provides a reusable process runner.
-- **GridSight.Cli** loads JSON configuration, starts the Python pipeline, forwards its output and returns its exit code.
-- **GridSight.Tests** contains xUnit tests for configuration validation.
+## Milestone 4: SQLite persistence
 
-The .NET layer orchestrates the Python geospatial engine rather than duplicating GIS logic. Process arguments are passed individually (not through a shell command string), and cancellation terminates the child process tree.
+The .NET library now includes a SQLite-backed analysis-run repository using Microsoft.Data.Sqlite.
+
+- Each CLI execution is recorded with input type, source paths, buffer distance, timestamps, status and exit code.
+- Standard output and error streams are retained with each run.
+- Generated GeoJSON and CSV reports are registered as output artifacts, including relative paths, file sizes and modification times.
+- Run completion and artifact registration are committed in a transaction.
+- The CLI can display recent runs from the database.
+
+The database is created automatically at dotnet/data/gridsight.db on first execution. It is local runtime data and should not be committed.
 
 ### Run the .NET CLI
 
-Open dotnet/GridSight.sln in Visual Studio, restore NuGet packages and build the solution. Ensure the Python environment has the GridSight dependencies installed.
+Open dotnet/GridSight.sln in Visual Studio and restore NuGet packages. Ensure the Python environment has the GridSight dependencies installed.
 
 From the repository root:
 
@@ -32,7 +38,19 @@ From the repository root:
 dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json
 ```
 
-The sample configuration runs the GeoJSON workflow. To run LiDAR, set vegetationPath to null and pointCloudPath to sample-data/vegetation_sample.las. Change pythonExecutable to the full path of the virtual-environment interpreter if needed.
+Display recent runs:
+
+```powershell
+dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json --history
+```
+
+Show up to 25 recent runs:
+
+```powershell
+dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json --history --limit 25
+```
+
+The sample configuration runs the GeoJSON workflow. To run LiDAR, set vegetationPath to null and pointCloudPath to sample-data/vegetation_sample.las. Change pythonExecutable to the full path of the virtual-environment interpreter if needed. The database location can be changed with databasePath in the JSON configuration.
 
 ## Python setup (Windows PowerShell)
 
@@ -90,10 +108,11 @@ Tests are included but have not been run as part of this milestone.
 ## Project layout
 
 - src/gridsight_pipeline/: Python package, vector pipeline, LiDAR processing and CLI
-- dotnet/src/GridSight.Core/: reusable .NET library
+- dotnet/src/GridSight.Core/: reusable .NET library, process runner and SQLite repository
 - dotnet/src/GridSight.Cli/: .NET command-line application
 - dotnet/tests/GridSight.Tests/: xUnit tests
 - dotnet/config/: sample job configuration
+- dotnet/data/: local SQLite database generated at runtime
 - tests/: Python automated tests
 - sample-data/: synthetic GeoJSON inputs and generated LAS sample
 - scripts/: synthetic sample-data generator
@@ -104,5 +123,5 @@ Tests are included but have not been run as part of this milestone.
 1. Python GeoJSON pipeline, validation, logging and tests.
 2. LAS/LAZ point-cloud ingestion and classification.
 3. .NET 8 CLI, reusable class library and configuration.
-4. SQLite, then PostgreSQL/PostGIS.
-5. GitHub Actions, Docker and workflow orchestration.
+4. SQLite persistence and analysis history.
+5. PostgreSQL/PostGIS, GitHub Actions, Docker and workflow orchestration.
