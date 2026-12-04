@@ -9,8 +9,6 @@ public sealed class GridSightJobOptions
     public double BufferMeters { get; init; } = 25;
     public List<int> VegetationClasses { get; init; } = [3, 4, 5];
     public int ChunkSize { get; init; } = 100_000;
-    public int GroundClass { get; init; } = 2;
-    public double GroundSearchDistance { get; init; } = 10;
     public string LogLevel { get; init; } = "INFO";
     public string PythonExecutable { get; init; } = "python";
 
@@ -24,8 +22,6 @@ public sealed class GridSightJobOptions
         if (string.IsNullOrWhiteSpace(OutputDirectory)) errors.Add("An output directory is required.");
         if (!double.IsFinite(BufferMeters) || BufferMeters <= 0) errors.Add("BufferMeters must be a finite number greater than zero.");
         if (ChunkSize <= 0) errors.Add("ChunkSize must be greater than zero.");
-        if (GroundClass is < 0 or > 255) errors.Add("GroundClass must be a LAS classification value from 0 to 255.");
-        if (!double.IsFinite(GroundSearchDistance) || GroundSearchDistance <= 0) errors.Add("GroundSearchDistance must be a finite number greater than zero.");
         if (VegetationClasses.Count == 0 || VegetationClasses.Any(value => value is < 0 or > 255) || VegetationClasses.Distinct().Count() != VegetationClasses.Count)
             errors.Add("VegetationClasses must contain unique classification codes from 0 to 255.");
         if (!new[] { "DEBUG", "INFO", "WARNING", "ERROR" }.Contains(LogLevel, StringComparer.OrdinalIgnoreCase))
