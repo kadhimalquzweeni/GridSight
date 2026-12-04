@@ -196,7 +196,8 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
             SELECT COUNT(*) FROM analysis_features
             WHERE analysis_run_id=@runId AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326));
             """;
-        command.Parameters.AddWithValue("runId", runId);\n        command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
+        command.Parameters.AddWithValue("runId", runId);
+        command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
