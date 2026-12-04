@@ -2,9 +2,15 @@
 
 ## Python geospatial processing
 
-The Python package handles vector and LiDAR analysis. GeoJSON inputs are validated, transformed into a local metric CRS and spatially joined against illustrative corridor buffers. LAS/LAZ points are read in chunks, classified using ASPRS vegetation classes and transformed to the same projected CRS. Result GeoJSON files are exported in EPSG:4326. A shared spatial helper adds centre-line distances and descriptive 0–5 m, 5–10 m and 10–25 m proximity bands to observations and enables per-corridor aggregation. LiDAR processing also creates an overall point-cloud summary and a per-corridor CSV containing matched point counts, classification counts, point density per hectare and source Z-coordinate statistics. Class 2 returns are collected as ground references. A cKDTree nearest-neighbour lookup estimates ground Z for each matched vegetation point within a configurable maximum distance, then calculates height above ground as vegetation Z minus reference ground Z, retaining the source Z-coordinate units. Missing references remain null and are counted. This is a local nearest-return estimate, not a terrain model; it is sensitive to source classification quality and point density.
+The Python package handles vector and LiDAR analysis. GeoJSON inputs are validated, transformed into a local metric CRS and spatially joined against illustrative corridor buffers. LAS/LAZ points are read in chunks, classified using ASPRS vegetation classes and transformed to the same projected CRS. Result GeoJSON files are exported in EPSG:4326. A shared spatial helper adds centre-line distances and descriptive 0–5 m, 5–10 m, 10–25 m and 25+ m distance bands to observations and enables per-corridor aggregation. LiDAR processing also creates an overall point-cloud summary and a per-corridor CSV containing matched point counts, classification counts, point density per hectare and source Z-coordinate statistics. Class 2 returns are collected as ground references. A cKDTree nearest-neighbour lookup estimates ground Z for each matched vegetation point within a configurable maximum distance, then calculates height above ground as vegetation Z minus reference ground Z, retaining the source Z-coordinate units. Missing references remain null and are counted. This is a local nearest-return estimate, not a terrain model; it is sensitive to source classification quality and point density.
 
-## Reporting\n\nThe reporting module creates a PNG corridor overview and a self-contained HTML report with an embedded map and CSV summary tables. It uses a local projected CRS and does not depend on external map tiles.\n\n## .NET orchestration
+The vector pipeline writes a per-corridor CSV with observation counts, corridor lengths and distance-band summaries.
+
+## Reporting
+
+The reporting module creates a PNG corridor overview and a self-contained HTML report with an embedded map and CSV summary tables. It uses a local projected CRS and does not depend on external map tiles.
+
+## .NET orchestration
 
 The .NET 8 solution contains a reusable core library, CLI and xUnit test project. The CLI loads JSON configuration, validates job options, starts the Python module with separately supplied process arguments, captures output streams and records run history. Python remains the geospatial engine; .NET owns orchestration and persistence.
 
