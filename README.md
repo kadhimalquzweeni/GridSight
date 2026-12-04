@@ -209,7 +209,7 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 
 - `src/gridsight_pipeline/`: Python vector, LiDAR, PDAL, Open3D, reporting and orchestration modules
 - `dotnet/src/GridSight.Core/`: reusable .NET library, process runner and database repositories
-- `dotnet/src/GridSight.Cli/`: .NET command-line application
+- `dotnet/src/GridSight.Cli/`: .NET command-line application\n- `dotnet/src/GridSight.Desktop/`: WPF Windows desktop GIS workspace
 - `dotnet/tests/GridSight.Tests/`: xUnit and PostGIS integration tests
 - `dotnet/config/`: sample job configuration
 - `dotnet/data/`: local SQLite database generated at runtime
@@ -232,7 +232,7 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and map/report preview.
 
 
 ## Milestone 13: Windows desktop GIS workspace
