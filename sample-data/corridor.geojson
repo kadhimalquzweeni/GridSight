@@ -1,0 +1,10 @@
+{
+  "type": "FeatureCollection",
+  "name": "synthetic_corridor",
+  "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}},
+  "features": [{
+    "type": "Feature",
+    "properties": {"corridor_id": "DEMO-001", "description": "Synthetic demonstration line"},
+    "geometry": {"type": "LineString", "coordinates": [[-1.08, 53.96], [-1.075, 53.9602], [-1.07, 53.96]]}
+  }]
+}

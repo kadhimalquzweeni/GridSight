@@ -1,67 +1,47 @@
 # GridSight
 
-GridSight is a learning project that explores geospatial data processing for electricity-network corridors. It is being built to practise Python data pipelines, C#/.NET tooling, spatial databases, automated testing and DevOps.
+GridSight is a learning project exploring geospatial data processing for electricity-network corridors, with Python pipelines, C#/.NET tooling, spatial databases, testing and DevOps.
 
-> **Important:** GridSight is an educational prototype. Its proximity results are illustrative only and must not be used for real-world electrical safety, vegetation clearance, engineering or operational decisions.
+> **Safety:** This is an educational prototype using synthetic data. Its results are not engineering assessments and must never be used for real-world electrical safety or vegetation-clearance decisions.
 
-## Current milestone: Python geospatial pipeline
+## Milestone 1: Python geospatial pipeline
 
-The first milestone reads:
-- a GeoJSON file containing overhead-line corridor geometries;
-- a GeoJSON file containing sample vegetation observation points.
+The pipeline reads a GeoJSON corridor and synthetic vegetation observations, projects them into a local metric CRS, creates a configurable buffer, finds observations intersecting that buffer, and exports GeoJSON and CSV results.
 
-It projects the data into a suitable metric coordinate system, creates a configurable buffer around the corridor, identifies vegetation observations intersecting that buffer, and exports GeoJSON and CSV results.
+### Requirements
+- Python 3.11+
+- Dependencies in `pyproject.toml`
 
-## Requirements
-
-- Python 3.11 or newer
-- Dependencies installed from `pyproject.toml`
-
-## Setup
-
-```bash
+### Setup (Windows PowerShell)
+```powershell
 python -m venv .venv
-# Windows PowerShell
 .venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 ```
 
-## Run the sample
-
-From the repository root:
-
-```bash
+### Run
+```powershell
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --vegetation sample-data/vegetation.geojson --output output --buffer-meters 25
 ```
 
-The command writes:
-- `output/nearby_vegetation.geojson`
-- `output/summary.csv`
+Outputs: `output/nearby_vegetation.geojson` and `output/summary.csv`.
 
-## Run tests
-
-```bash
+### Test
+```powershell
 python -m pytest
 ```
 
-## Repository layout
+## Layout
+- `src/gridsight_pipeline/`: Python package and CLI
+- `tests/`: automated tests
+- `sample-data/`: synthetic GeoJSON inputs
+- `docs/`: design notes
 
-```text
-src/gridsight_pipeline/   Python processing package
-tests/                    Automated tests
-sample-data/              Small synthetic GeoJSON inputs
-docs/                     Design notes
-output/                   Generated files (not committed)
-```
-
-## Planned milestones
-
+## Roadmap
 1. Python GeoJSON pipeline, validation, logging and tests.
-2. LAS/LAZ point-cloud ingestion and classification exploration.
-3. C#/.NET 8+ CLI and reusable class library.
-4. SQLite, then PostgreSQL/PostGIS persistence.
-5. CI with GitHub Actions, Docker and workflow orchestration.
+2. LAS/LAZ point-cloud ingestion and classification.
+3. .NET 8+ CLI and reusable class library.
+4. SQLite, then PostgreSQL/PostGIS.
+5. GitHub Actions, Docker and workflow orchestration.
 
-## Data
-
-All included sample features are synthetic and do not represent real electricity infrastructure or vegetation locations.
+All sample features are synthetic and do not represent real infrastructure.
