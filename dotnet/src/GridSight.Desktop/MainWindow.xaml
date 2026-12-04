@@ -36,6 +36,7 @@
                     <Button x:Name="DashboardNavButton" Content="▦   Overview" Style="{StaticResource NavButton}" Click="DashboardNavButton_Click"/>
                     <Button x:Name="AnalysisNavButton" Content="＋   New analysis" Style="{StaticResource NavButton}" Click="AnalysisNavButton_Click"/>
                     <Button x:Name="HistoryNavButton" Content="◷   Analysis history" Style="{StaticResource NavButton}" Click="HistoryNavButton_Click"/>
+                    <Button x:Name="TerminalNavButton" Content="⌘   PowerShell" Style="{StaticResource NavButton}" Click="TerminalNavButton_Click"/>
                     <Border Height="1" Background="#2B3B47" Margin="12,18,12,16"/>
                     <TextBlock Text="DATA &amp; OUTPUTS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
                     <Button Content="▧   Open output folder" Style="{StaticResource NavButton}" Click="OpenOutputFolder_Click"/>
@@ -199,6 +200,47 @@
                             </StackPanel>
                             <TextBox x:Name="ConsoleOutputBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Background="#0D151B" BorderBrush="#2B3B47" Padding="12" Margin="0,14,0,14"/>
                             <TextBlock Grid.Row="2" Text="Run logs are captured with the analysis record in the configured database." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <Grid x:Name="TerminalPage" Visibility="Collapsed">
+                    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="18">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="POWERSHELL TERMINAL" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock x:Name="TerminalWorkingDirectoryText" Text="Starting PowerShell…" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button Content="Copy output" Width="108" Height="32" MinHeight="30" Click="CopyTerminalOutput_Click"/>
+                                    <Button Content="Clear" Width="78" Height="32" MinHeight="30" Click="ClearTerminalOutput_Click"/>
+                                    <Button Content="Stop shell" Width="96" Height="32" MinHeight="30" Margin="0" Click="StopTerminal_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBox x:Name="TerminalOutputBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True"
+                                     TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     FontFamily="Consolas" FontSize="12" Background="#0D151B" Foreground="#D7E5E9"
+                                     BorderBrush="#2B3B47" Padding="14" IsReadOnlyCaretVisible="True"/>
+                            <Grid Grid.Row="2" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="PS &gt;" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBox x:Name="TerminalCommandBox" Grid.Column="1" FontFamily="Consolas" FontSize="12"
+                                         ToolTip="Enter a PowerShell command and press Enter"
+                                         KeyDown="TerminalCommandBox_KeyDown"/>
+                                <Button x:Name="TerminalRunButton" Grid.Column="2" Content="Run command" Width="116"
+                                        Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="RunTerminalCommand_Click"/>
+                            </Grid>
                         </Grid>
                     </Border>
                 </Grid>
