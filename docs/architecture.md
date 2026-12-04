@@ -71,5 +71,5 @@ Corridor + vegetation GeoJSON / LAS-LAZ
 - LAS/LAZ CRS metadata is required.
 - Metric operations use a local projected CRS; output GeoJSON and stored geometries use EPSG:4326.
 - Chunking reduces source point-cloud memory use, but matching points are retained until the output is written.
-- LAS/LAZ Z values are summarized as source coordinates; without a ground model they must not be interpreted as vegetation height above ground.
+- LAS/LAZ Z values are summarized in the source coordinate units; without a ground model they must not be interpreted as vegetation height above ground.
 - PostGIS stores the generated output features, not the original full-resolution LiDAR point cloud.

@@ -50,8 +50,8 @@ def test_point_cloud_pipeline_finds_nearby_vegetation_and_reports_corridor_metri
     assert corridor_summary.loc[0, "corridor_id"] == "LINE-A"
     assert corridor_summary.loc[0, "vegetation_points_within_buffer"] == 1
     assert corridor_summary.loc[0, "class_3_points"] == 1
-    assert corridor_summary.loc[0, "z_min_metres"] == pytest.approx(24.0)
-    assert corridor_summary.loc[0, "z_max_metres"] == pytest.approx(24.0)
+    assert corridor_summary.loc[0, "z_min"] == pytest.approx(24.0)
+    assert corridor_summary.loc[0, "z_max"] == pytest.approx(24.0)
 
 
 def test_corridor_summary_includes_corridors_without_matches(tmp_path):
@@ -63,7 +63,7 @@ def test_corridor_summary_includes_corridors_without_matches(tmp_path):
         '{"type":"Feature","properties":{"corridor_id":"NEAR"},'
         '"geometry":{"type":"LineString","coordinates":[[-1.08,53.96],[-1.07,53.96]]}},'
         '{"type":"Feature","properties":{"corridor_id":"FAR"},'
-        '"geometry":{"type":"LineString","coordinates":[[-1.08,54.05],[-1.07,54.05]]}}]}',
+        '"geometry":{"type":"LineString","coordinates":[[-1.08,54.2],[-1.07,54.2]]}}]}',
         encoding="utf-8",
     )
     point_cloud = tmp_path / "sample.las"

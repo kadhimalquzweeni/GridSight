@@ -46,20 +46,20 @@ def _build_corridor_summary(
                 count / (buffer.geometry.area / 10_000)
                 if buffer.geometry.area > 0 else 0.0
             ),
-            "z_min_metres": None,
-            "z_max_metres": None,
-            "z_mean_metres": None,
-            "z_median_metres": None,
+            "z_min": None,
+            "z_max": None,
+            "z_mean": None,
+            "z_median": None,
         }
         for vegetation_class in vegetation_classes:
             row[f"class_{vegetation_class}_points"] = 0
 
         if corridor_matches is not None:
-            elevations = corridor_matches["elevation_metres"]
-            row["z_min_metres"] = float(elevations.min())
-            row["z_max_metres"] = float(elevations.max())
-            row["z_mean_metres"] = float(elevations.mean())
-            row["z_median_metres"] = float(elevations.median())
+            elevations = corridor_matches["z_coordinate"]
+            row["z_min"] = float(elevations.min())
+            row["z_max"] = float(elevations.max())
+            row["z_mean"] = float(elevations.mean())
+            row["z_median"] = float(elevations.median())
             counts = corridor_matches["classification"].value_counts()
             for vegetation_class in vegetation_classes:
                 row[f"class_{vegetation_class}_points"] = int(
@@ -173,7 +173,7 @@ def analyse_point_cloud(
                 {
                     "point_cloud_point_id": point_ids[valid_projected],
                     "classification": selected_classes[valid_projected].astype(int),
-                    "elevation_metres": z[valid_projected],
+                    "z_coordinate": z[valid_projected],
                 },
                 geometry=gpd.points_from_xy(
                     projected_x[valid_projected], projected_y[valid_projected]
@@ -195,7 +195,7 @@ def analyse_point_cloud(
             {
                 "point_cloud_point_id": pd.Series(dtype="int64"),
                 "classification": pd.Series(dtype="int64"),
-                "elevation_metres": pd.Series(dtype="float64"),
+                "z_coordinate": pd.Series(dtype="float64"),
                 "matched_corridor_feature_id": pd.Series(dtype="int64"),
                 "matched_corridor_id": pd.Series(dtype="object"),
             },
@@ -237,10 +237,10 @@ def analyse_point_cloud(
         "analysis_crs": str(metric_crs),
         "output_crs": "EPSG:4326",
         "chunk_size": chunk_size,
-        "z_min_metres": float(matches["elevation_metres"].min()) if not matches.empty else None,
-        "z_max_metres": float(matches["elevation_metres"].max()) if not matches.empty else None,
-        "z_mean_metres": float(matches["elevation_metres"].mean()) if not matches.empty else None,
-        "z_median_metres": float(matches["elevation_metres"].median()) if not matches.empty else None,
+        "z_min": float(matches["z_coordinate"].min()) if not matches.empty else None,
+        "z_max": float(matches["z_coordinate"].max()) if not matches.empty else None,
+        "z_mean": float(matches["z_coordinate"].mean()) if not matches.empty else None,
+        "z_median": float(matches["z_coordinate"].median()) if not matches.empty else None,
     }
     for vegetation_class in classes:
         summary[f"class_{vegetation_class}_points"] = class_counts[vegetation_class]
