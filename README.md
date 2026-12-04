@@ -14,6 +14,30 @@ GridSight also reads LAS and LAZ point clouds using laspy. It requires a CRS in 
 
 The vector workflow also exports `corridor_summary.csv` with per-corridor observation counts and distance statistics. The command-line workflow generates `corridor_map.png` and a self-contained `report.html` with an embedded map and CSV tables. The static map uses a local projected CRS and does not depend on online map tiles. Proximity bands are descriptive only and are not safety thresholds.
 
+## Milestone 11: Prefect workflow orchestration
+
+Prefect is an optional orchestration layer around the existing Python pipeline; it does not replace or duplicate the geospatial analysis functions. The flow runs the selected vector or LiDAR analysis as a task, then generates the map and HTML report as a dependent task. The flow returns the paths to the generated artefacts and the number of matched observations.
+
+Install the optional dependency:
+
+```powershell
+python -m pip install -e ".[orchestration]"
+```
+
+Run a vector workflow through Prefect:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --vegetation sample-data/vegetation.geojson --output output --buffer-meters 25 --orchestrated
+```
+
+Run a LiDAR workflow through Prefect:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --buffer-meters 25 --orchestrated
+```
+
+The flow runs locally when invoked from the CLI. A Prefect server, worker, Docker service or hosted account is not required for these direct runs. The original CLI behaviour remains the default when `--orchestrated` is omitted. Prefect is kept out of the core dependency list so users who do not need orchestration do not install its additional packages.
+
 ## Milestone 3: .NET CLI and reusable library
 
 The dotnet directory contains a .NET 8 solution. GridSight.Core validates job configuration and provides a reusable process runner; GridSight.Cli loads JSON configuration and runs the Python pipeline; GridSight.Tests contains xUnit tests. Python remains responsible for geospatial operations while .NET owns job configuration and process lifecycle.
@@ -30,7 +54,6 @@ PostgreSQL/PostGIS adds:
 - Persistent run and artifact tables equivalent to the SQLite implementation.
 - An `analysis_features` table storing GeoJSON geometries as SRID 4326 PostGIS geometry and feature properties as JSONB.
 - A GiST spatial index for geometry queries.
-- A spatial intersection query demonstrating PostGIS spatial operations.
 - Transactional feature import for each generated GeoJSON report.
 
 ### Start PostGIS with Docker Compose
@@ -117,11 +140,17 @@ python -m pytest
 dotnet test dotnet/GridSight.sln
 ```
 
+The Prefect-specific tests are skipped when the optional Prefect package is not installed. To include them, install both extras:
+
+```powershell
+python -m pip install -e ".[dev,orchestration]"
+```
+
 To run the PostGIS integration test locally, start Docker Compose and set `GRIDSIGHT_POSTGRES_CONNECTION_STRING` before running `dotnet test`. Without that variable the integration test exits without attempting a database connection; CI always supplies it.
 
 ## Project layout
 
-- `src/gridsight_pipeline/`: Python vector and LiDAR processing
+- `src/gridsight_pipeline/`: Python vector, LiDAR, reporting and orchestration modules
 - `dotnet/src/GridSight.Core/`: reusable .NET library, process runner and database repositories
 - `dotnet/src/GridSight.Cli/`: .NET command-line application
 - `dotnet/tests/GridSight.Tests/`: xUnit and PostGIS integration tests
@@ -145,3 +174,5 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 8. Centre-line proximity analysis and distance bands.
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
+11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
+12. PDAL-based point-cloud processing and Open3D point-cloud inspection/visualisation.

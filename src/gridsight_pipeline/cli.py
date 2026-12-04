@@ -35,6 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of LAS/LAZ points to read per chunk (default: 100000)"
     )
     parser.add_argument(
+        "--orchestrated",
+        action="store_true",
+        help="Run analysis and reporting as a Prefect flow (install the orchestration extra)",
+    )
+    parser.add_argument(
         "--log-level", choices=("DEBUG", "INFO", "WARNING", "ERROR"), default="INFO",
         help="Logging verbosity (default: INFO)"
     )
@@ -46,6 +51,45 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(
         level=getattr(logging, args.log_level), format="%(levelname)s: %(message)s"
     )
+
+    if args.orchestrated:
+        try:
+            from gridsight_pipeline.orchestration import run_corridor_analysis
+
+            result = run_corridor_analysis(
+                corridor_path=args.corridor,
+                output_dir=args.output,
+                vegetation_path=args.vegetation,
+                point_cloud_path=args.point_cloud,
+                buffer_meters=args.buffer_meters,
+                vegetation_classes=args.vegetation_classes,
+                chunk_size=args.chunk_size,
+                ground_class=args.ground_class,
+                ground_search_distance=args.ground_search_distance,
+            )
+        except ImportError as exc:
+            logging.error(
+                "Prefect is not installed. Install it with: "
+                'python -m pip install -e ".[orchestration]" (%s)',
+                exc,
+            )
+            return 1
+        except Exception:
+            logging.exception("Orchestrated processing failed")
+            return 1
+
+        logging.info(
+            "Found %d observations inside the illustrative buffer.",
+            result["match_count"],
+        )
+        logging.info("GeoJSON output: %s", result["geojson_path"])
+        logging.info("Summary output: %s", result["summary_path"])
+        if result.get("corridor_summary_path"):
+            logging.info("Corridor summary: %s", result["corridor_summary_path"])
+        logging.info("Map output: %s", result["map_path"])
+        logging.info("HTML report: %s", result["report_path"])
+        return 0
+
     try:
         if args.vegetation:
             geojson_path, csv_path, match_count = analyse_corridor(

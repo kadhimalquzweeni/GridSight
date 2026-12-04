@@ -10,6 +10,12 @@ The vector pipeline writes a per-corridor CSV with observation counts, corridor 
 
 The reporting module creates a PNG corridor overview and a self-contained HTML report with an embedded map and CSV summary tables. It uses a local projected CRS and does not depend on external map tiles.
 
+## Prefect orchestration
+
+Prefect is an optional dependency and orchestration layer. The `run_corridor_analysis` flow validates the selected input mode, runs the existing vector or LiDAR analysis in a task, then passes that task's output paths to a report-generation task. The tasks call the same functions used by the standard CLI; analysis logic is not duplicated. The flow returns a structured result containing workflow type, matched observation count and generated artefact paths.
+
+The direct CLI invocation runs the flow locally and does not require a Prefect server, worker, deployment or hosted account. The standard non-Prefect CLI remains the default. Keeping Prefect in an optional package extra avoids adding orchestration dependencies to users who only need the geospatial pipeline.
+
 ## .NET orchestration
 
 The .NET 8 solution contains a reusable core library, CLI and xUnit test project. The CLI loads JSON configuration, validates job options, starts the Python module with separately supplied process arguments, captures output streams and records run history. Python remains the geospatial engine; .NET owns orchestration and persistence.
