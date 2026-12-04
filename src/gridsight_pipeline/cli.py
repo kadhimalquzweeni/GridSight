@@ -66,10 +66,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.info("Summary output: %s", csv_path)
     try:
         summary_paths = [csv_path]
-        for name in ("corridor_summary.csv", "corridor_lidar_summary.csv"):
-            corridor_summary = Path(args.output) / name
-            if corridor_summary.is_file():
-                summary_paths.append(corridor_summary)
+        corridor_name = "corridor_lidar_summary.csv" if args.point_cloud else "corridor_summary.csv"
+        corridor_summary = Path(args.output) / corridor_name
+        if corridor_summary.is_file():
+            summary_paths.append(corridor_summary)
         map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output, summary_paths)
     except Exception:
         logging.exception("Could not generate the visual report")
