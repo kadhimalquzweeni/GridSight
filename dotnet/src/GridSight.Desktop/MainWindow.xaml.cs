@@ -357,6 +357,12 @@ public partial class MainWindow : Window
         TerminalCommandBox.Focus();
     }
 
+    private async void StartTerminal_Click(object sender, RoutedEventArgs e)
+    {
+        await StartTerminalAsync();
+        TerminalCommandBox.Focus();
+    }
+
     private async Task StartTerminalAsync()
     {
         if (_terminalProcess is { HasExited: false }) return;
