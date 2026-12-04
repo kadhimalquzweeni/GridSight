@@ -2,7 +2,7 @@
 
 ## Python geospatial processing
 
-The Python package handles vector and LiDAR analysis. GeoJSON inputs are validated, transformed into a local metric CRS and spatially joined against illustrative corridor buffers. LAS/LAZ points are read in chunks, classified using ASPRS vegetation classes and transformed to the same projected CRS. Result GeoJSON files are exported in EPSG:4326.
+The Python package handles vector and LiDAR analysis. GeoJSON inputs are validated, transformed into a local metric CRS and spatially joined against illustrative corridor buffers. LAS/LAZ points are read in chunks, classified using ASPRS vegetation classes and transformed to the same projected CRS. Result GeoJSON files are exported in EPSG:4326. LiDAR processing also creates an overall point-cloud summary and a per-corridor CSV containing matched point counts, classification counts, point density per hectare and source Z-coordinate statistics. Corridors with no matched points remain represented in the per-corridor report.
 
 ## .NET orchestration
 
@@ -71,4 +71,5 @@ Corridor + vegetation GeoJSON / LAS-LAZ
 - LAS/LAZ CRS metadata is required.
 - Metric operations use a local projected CRS; output GeoJSON and stored geometries use EPSG:4326.
 - Chunking reduces source point-cloud memory use, but matching points are retained until the output is written.
+- LAS/LAZ Z values are summarized as source coordinates; without a ground model they must not be interpreted as vegetation height above ground.
 - PostGIS stores the generated output features, not the original full-resolution LiDAR point cloud.

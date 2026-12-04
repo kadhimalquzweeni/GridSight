@@ -8,7 +8,7 @@ GridSight is a learning project exploring geospatial data processing for electri
 
 The vector pipeline reads corridor and vegetation GeoJSON, validates features and coordinate reference systems, projects the data into a local metric CRS, creates an illustrative buffer, identifies nearby observations, and exports GeoJSON and CSV reports.
 
-GridSight also reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON with a CSV summary.
+GridSight also reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON. The reports include overall classification and Z-coordinate statistics plus a per-corridor CSV with matched point counts, class counts, point density per hectare, and Z-coordinate min/max/mean/median. Z values are reported as stored in the source point cloud; they are not calculated tree heights or heights above ground.
 
 ## Milestone 3: .NET CLI and reusable library
 
@@ -136,4 +136,4 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 3. .NET 8 CLI, reusable class library and configuration.
 4. SQLite persistence and analysis history.
 5. PostgreSQL/PostGIS, spatial feature storage, GitHub Actions and Docker development database.
-6. Advanced orchestration and point-cloud processing (for example PDAL, Open3D or workflow scheduling).
+6. Per-corridor LiDAR metrics, classification breakdowns, Z-coordinate statistics and density reporting.

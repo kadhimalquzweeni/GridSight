@@ -1,5 +1,6 @@
 import laspy
 import numpy as np
+import pandas as pd
 import pytest
 from pyproj import Transformer
 from gridsight_pipeline.point_cloud import analyse_point_cloud
@@ -22,23 +23,60 @@ def create_sample_las(path):
     cloud.write(path)
 
 
-def test_point_cloud_pipeline_finds_nearby_vegetation(tmp_path):
+def test_point_cloud_pipeline_finds_nearby_vegetation_and_reports_corridor_metrics(tmp_path):
     corridor = tmp_path / "corridor.geojson"
     corridor.write_text(
         '{"type":"FeatureCollection","name":"corridor",'
         '"crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},'
-        '"features":[{"type":"Feature","properties":{},'
+        '"features":[{"type":"Feature","properties":{"corridor_id":"LINE-A"},'
         '"geometry":{"type":"LineString","coordinates":[[-1.08,53.96],[-1.07,53.96]]}}]}',
         encoding="utf-8",
     )
     point_cloud = tmp_path / "sample.las"
     create_sample_las(point_cloud)
+    output = tmp_path / "output"
     geojson, summary, count = analyse_point_cloud(
-        corridor, point_cloud, tmp_path / "output", buffer_meters=25, chunk_size=1
+        corridor, point_cloud, output, buffer_meters=25, chunk_size=1
     )
+
     assert count == 1
     assert geojson.exists()
     assert summary.exists()
+    corridor_summary_path = output / "corridor_lidar_summary.csv"
+    assert corridor_summary_path.exists()
+
+    corridor_summary = pd.read_csv(corridor_summary_path)
+    assert len(corridor_summary) == 1
+    assert corridor_summary.loc[0, "corridor_id"] == "LINE-A"
+    assert corridor_summary.loc[0, "vegetation_points_within_buffer"] == 1
+    assert corridor_summary.loc[0, "class_3_points"] == 1
+    assert corridor_summary.loc[0, "z_min_metres"] == pytest.approx(24.0)
+    assert corridor_summary.loc[0, "z_max_metres"] == pytest.approx(24.0)
+
+
+def test_corridor_summary_includes_corridors_without_matches(tmp_path):
+    corridor = tmp_path / "corridors.geojson"
+    corridor.write_text(
+        '{"type":"FeatureCollection","name":"corridors",'
+        '"crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},'
+        '"features":['
+        '{"type":"Feature","properties":{"corridor_id":"NEAR"},'
+        '"geometry":{"type":"LineString","coordinates":[[-1.08,53.96],[-1.07,53.96]]}},'
+        '{"type":"Feature","properties":{"corridor_id":"FAR"},'
+        '"geometry":{"type":"LineString","coordinates":[[-1.08,54.05],[-1.07,54.05]]}}]}',
+        encoding="utf-8",
+    )
+    point_cloud = tmp_path / "sample.las"
+    create_sample_las(point_cloud)
+    output = tmp_path / "output"
+
+    _, _, count = analyse_point_cloud(corridor, point_cloud, output, buffer_meters=25)
+
+    assert count == 1
+    corridor_summary = pd.read_csv(output / "corridor_lidar_summary.csv")
+    assert corridor_summary["corridor_id"].tolist() == ["NEAR", "FAR"]
+    assert corridor_summary["vegetation_points_within_buffer"].tolist() == [1, 0]
+    assert corridor_summary.loc[1, "vegetation_points_per_hectare"] == 0
 
 
 def test_point_cloud_pipeline_rejects_invalid_chunk_size(tmp_path):
