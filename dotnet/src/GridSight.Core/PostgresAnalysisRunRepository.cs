@@ -150,7 +150,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
 
     public async Task StoreGeoJsonFeaturesAsync(Guid runId, string geoJsonPath, CancellationToken cancellationToken = default)
     {
-        await using var document = JsonDocument.Parse(await File.ReadAllTextAsync(geoJsonPath, cancellationToken));
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(geoJsonPath, cancellationToken));
         if (!document.RootElement.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException($"'{geoJsonPath}' is not a GeoJSON FeatureCollection.");
 
@@ -176,7 +176,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
             insert.Transaction = transaction;
             insert.CommandText = """
                 INSERT INTO analysis_features (analysis_run_id, artifact_file_name, geometry, properties)
-                VALUES (@runId, @fileName, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326), @properties::jsonb);
+                VALUES (@runId, @fileName, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326), CAST(@properties AS jsonb));
                 """;
             insert.Parameters.AddWithValue("runId", runId);
             insert.Parameters.AddWithValue("fileName", fileName);
@@ -187,16 +187,16 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task<long> CountFeaturesIntersectingAsync(string geometryGeoJson, CancellationToken cancellationToken = default)
+    public async Task<long> CountFeaturesIntersectingAsync(Guid runId, string geometryGeoJson, CancellationToken cancellationToken = default)
     {
         using var document = JsonDocument.Parse(geometryGeoJson);
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT COUNT(*) FROM analysis_features
-            WHERE ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326));
+            WHERE analysis_run_id=@runId AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326));
             """;
-        command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
+        command.Parameters.AddWithValue("runId", runId);\n        command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 

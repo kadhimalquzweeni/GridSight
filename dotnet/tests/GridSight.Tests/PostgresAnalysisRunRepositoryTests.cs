@@ -24,7 +24,7 @@ public sealed class PostgresAnalysisRunRepositoryTests
         {
             await repository.StoreGeoJsonFeaturesAsync(runId, geoJsonPath);
             var polygon = """{"type":"Polygon","coordinates":[[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]]}""";
-            Assert.Equal(1, await repository.CountFeaturesIntersectingAsync(polygon));
+            Assert.Equal(1, await repository.CountFeaturesIntersectingAsync(runId, polygon));
         }
         finally
         {
