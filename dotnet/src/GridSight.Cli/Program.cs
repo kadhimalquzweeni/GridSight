@@ -109,8 +109,8 @@ catch (Exception exception)
 static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions job, string inputType, Guid runId, string workingDirectory)
 {
     var names = inputType == "LiDAR"
-        ? new[] { "nearby_lidar_vegetation.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv" }
-        : new[] { "nearby_vegetation.geojson", "summary.csv" };
+        ? new[] { "nearby_lidar_vegetation.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "corridor_map.png", "report.html" }
+        : new[] { "nearby_vegetation.geojson", "summary.csv", "corridor_map.png", "report.html" };
     var outputDirectory = Path.IsPathRooted(job.OutputDirectory) ? job.OutputDirectory : Path.GetFullPath(Path.Combine(workingDirectory, job.OutputDirectory));
     return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
     {

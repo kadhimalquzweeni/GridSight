@@ -34,3 +34,32 @@ def test_pipeline_exports_only_nearby_observations(tmp_path):
 def test_pipeline_rejects_non_positive_buffer(tmp_path):
     with pytest.raises(ValueError, match="greater than zero"):
         analyse_corridor("unused.geojson", "unused.geojson", tmp_path, 0)
+
+
+def test_spatial_analysis_adds_distance_and_band(tmp_path):
+    corridor = tmp_path / "corridor.geojson"
+    vegetation = tmp_path / "vegetation.geojson"
+    write_geojson(corridor, [(LineString([(-1.08, 53.96), (-1.07, 53.96)]), {"corridor_id": "A"})])
+    write_geojson(vegetation, [(Point(-1.075, 53.96005), {"observation_id": "near"})])
+    geojson, _, count = analyse_corridor(corridor, vegetation, tmp_path / "out", 25)
+    result = gpd.read_file(geojson)
+    assert count == 1
+    assert result.loc[0, "distance_to_corridor_metres"] == pytest.approx(5.5, abs=1.0)
+    assert result.loc[0, "distance_band"] == "5-10 m"
+
+
+def test_visual_report_contains_embedded_map_and_tables(tmp_path):
+    from gridsight_pipeline.reporting import generate_visual_report
+    corridor = tmp_path / "corridor.geojson"
+    vegetation = tmp_path / "vegetation.geojson"
+    output = tmp_path / "out"
+    write_geojson(corridor, [(LineString([(-1.08, 53.96), (-1.07, 53.96)]), {"corridor_id": "A"})])
+    write_geojson(vegetation, [(Point(-1.075, 53.96005), {"observation_id": "near"})])
+    geojson, summary, _ = analyse_corridor(corridor, vegetation, output, 25)
+    map_path, report_path = generate_visual_report(corridor, geojson, output)
+    assert map_path.is_file() and map_path.stat().st_size > 0
+    assert report_path.is_file()
+    report = report_path.read_text(encoding="utf-8")
+    assert "data:image/png;base64," in report
+    assert "summary.csv" in report
+    assert summary.is_file()

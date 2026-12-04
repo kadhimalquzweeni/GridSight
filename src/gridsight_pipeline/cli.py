@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from gridsight_pipeline.pipeline import analyse_corridor
 from gridsight_pipeline.point_cloud import analyse_point_cloud
+from gridsight_pipeline.reporting import generate_visual_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,13 +56,20 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.vegetation_classes, args.chunk_size,
                 args.ground_class, args.ground_search_distance
             )
-    except Exception as exc:
-        logging.error("Processing failed: %s", exc)
+    except Exception:
+        logging.exception("Processing failed")
         return 1
 
     logging.info("Found %d observations inside the illustrative buffer.", match_count)
     logging.info("GeoJSON output: %s", geojson_path)
     logging.info("Summary output: %s", csv_path)
+    try:
+        map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output)
+    except Exception:
+        logging.exception("Could not generate the visual report")
+        return 1
+    logging.info("Map output: %s", map_path)
+    logging.info("HTML report: %s", report_path)
     return 0
 
 
