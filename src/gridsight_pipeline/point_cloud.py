@@ -54,6 +54,7 @@ def _build_corridor_summary(
             "z_median": None,
             "points_with_ground_reference": 0,
             "ground_reference_missing_points": count,
+            "negative_height_estimates": 0,
             "distance_to_corridor_min_metres": None,
             "distance_to_corridor_mean_metres": None,
             "points_0_to_5m": 0,
@@ -81,6 +82,7 @@ def _build_corridor_summary(
             referenced = corridor_matches.dropna(subset=["height_above_ground_source_units"])
             row["points_with_ground_reference"] = len(referenced)
             row["ground_reference_missing_points"] = count - len(referenced)
+            row["negative_height_estimates"] = int((referenced["height_above_ground_source_units"] < 0).sum())
             if not referenced.empty:
                 heights = referenced["height_above_ground_source_units"]
                 row["height_above_ground_min_source_units"] = float(heights.min())
@@ -117,9 +119,12 @@ def analyse_point_cloud(
     if not math.isfinite(ground_search_distance) or ground_search_distance <= 0:
         raise ValueError("ground_search_distance must be a finite number greater than zero")
 
-    classes = tuple(sorted(set(int(value) for value in vegetation_classes)))
-    if not classes or any(value < 0 or value > 255 for value in classes):
-        raise ValueError("vegetation_classes must contain LAS classification values from 0 to 255")
+    raw_classes = tuple(int(value) for value in vegetation_classes)
+    if not raw_classes or len(set(raw_classes)) != len(raw_classes) or any(value < 0 or value > 255 for value in raw_classes):
+        raise ValueError("vegetation_classes must contain unique LAS classification values from 0 to 255")
+    classes = tuple(sorted(raw_classes))
+    if ground_class in classes:
+        raise ValueError("ground_class cannot also be included in vegetation_classes")
 
     cloud_path = Path(point_cloud_path)
     if not cloud_path.is_file():
@@ -166,7 +171,12 @@ def analyse_point_cloud(
         raise ValueError(f"Could not open LAS/LAZ point cloud '{cloud_path}': {exc}") from exc
 
     with reader_context as reader:
-        point_cloud_crs = reader.header.parse_crs()
+        if reader.header.point_count == 0:
+            raise ValueError("Point-cloud file contains no points")
+        try:
+            point_cloud_crs = reader.header.parse_crs()
+        except Exception as exc:
+            raise ValueError(f"Could not read point-cloud CRS metadata: {exc}") from exc
         if point_cloud_crs is None:
             raise ValueError("Point-cloud file must contain a coordinate reference system")
 
@@ -317,6 +327,7 @@ def analyse_point_cloud(
         "ground_search_distance_metres": ground_search_distance,
         "points_with_ground_reference": int(matches["height_above_ground_source_units"].notna().sum()) if not matches.empty else 0,
         "ground_reference_missing_points": int(matches["height_above_ground_source_units"].isna().sum()) if not matches.empty else 0,
+        "negative_height_estimates": int((matches["height_above_ground_source_units"] < 0).sum()) if not matches.empty else 0,
         "height_above_ground_min_source_units": float(matches["height_above_ground_source_units"].min()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
         "height_above_ground_mean_source_units": float(matches["height_above_ground_source_units"].mean()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
         "height_above_ground_median_source_units": float(matches["height_above_ground_source_units"].median()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,

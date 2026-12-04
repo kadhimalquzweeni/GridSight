@@ -3,6 +3,7 @@
 import argparse
 import logging
 import sys
+from pathlib import Path
 from collections.abc import Sequence
 
 from gridsight_pipeline.pipeline import analyse_corridor
@@ -64,7 +65,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.info("GeoJSON output: %s", geojson_path)
     logging.info("Summary output: %s", csv_path)
     try:
-        map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output)
+        summary_paths = [csv_path]
+        corridor_summary = Path(args.output) / "corridor_lidar_summary.csv"
+        if corridor_summary.is_file():
+            summary_paths.append(corridor_summary)
+        map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output, summary_paths)
     except Exception:
         logging.exception("Could not generate the visual report")
         return 1

@@ -11,7 +11,7 @@ import pandas as pd
 
 LOGGER = logging.getLogger(__name__)
 
-def generate_visual_report(corridor_path: str | Path, observation_geojson_path: str | Path, output_dir: str | Path) -> tuple[Path, Path]:
+def generate_visual_report(corridor_path: str | Path, observation_geojson_path: str | Path, output_dir: str | Path, summary_paths: list[str | Path] | None = None) -> tuple[Path, Path]:
     """Create a PNG corridor map and a self-contained HTML report."""
     corridor_file, observation_file, output = Path(corridor_path), Path(observation_geojson_path), Path(output_dir)
     if not corridor_file.is_file():
@@ -46,7 +46,12 @@ def generate_visual_report(corridor_path: str | Path, observation_geojson_path: 
     figure.savefig(map_path, dpi=160)
     plt.close(figure)
     tables = []
-    for csv_path in sorted(output.glob("*.csv")):
+    csv_files = [Path(path) for path in summary_paths] if summary_paths is not None else sorted(output.glob("*.csv"))
+    for csv_path in csv_files:
+        if not csv_path.is_absolute():
+            csv_path = output / csv_path
+        if not csv_path.is_file():
+            raise FileNotFoundError(f"Summary CSV does not exist: {csv_path}")
         frame = pd.read_csv(csv_path)
         tables.append(f"<section><h2>{csv_path.name}</h2>{frame.to_html(index=False, border=0, classes='data')}</section>")
     encoded_map = base64.b64encode(map_path.read_bytes()).decode("ascii")

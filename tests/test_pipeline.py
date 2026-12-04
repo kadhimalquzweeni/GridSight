@@ -56,10 +56,13 @@ def test_visual_report_contains_embedded_map_and_tables(tmp_path):
     write_geojson(corridor, [(LineString([(-1.08, 53.96), (-1.07, 53.96)]), {"corridor_id": "A"})])
     write_geojson(vegetation, [(Point(-1.075, 53.96005), {"observation_id": "near"})])
     geojson, summary, _ = analyse_corridor(corridor, vegetation, output, 25)
-    map_path, report_path = generate_visual_report(corridor, geojson, output)
+    stale_csv = output / "old-run.csv"
+    stale_csv.write_text("old,data\\n1,2\\n", encoding="utf-8")
+    map_path, report_path = generate_visual_report(corridor, geojson, output, [summary])
     assert map_path.is_file() and map_path.stat().st_size > 0
     assert report_path.is_file()
     report = report_path.read_text(encoding="utf-8")
     assert "data:image/png;base64," in report
     assert "summary.csv" in report
+    assert "old-run.csv" not in report
     assert summary.is_file()

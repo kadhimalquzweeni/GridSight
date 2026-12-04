@@ -90,3 +90,13 @@ def test_point_cloud_pipeline_rejects_invalid_chunk_size(tmp_path):
 def test_ground_search_distance_must_be_positive(tmp_path):
     with pytest.raises(ValueError, match="ground_search_distance"):
         analyse_point_cloud("unused.geojson", "unused.las", tmp_path, ground_search_distance=0)
+
+
+def test_ground_class_cannot_also_be_a_vegetation_class(tmp_path):
+    with pytest.raises(ValueError, match="cannot also"):
+        analyse_point_cloud("unused.geojson", "unused.las", tmp_path, vegetation_classes=[2, 3])
+
+
+def test_vegetation_classes_must_be_unique(tmp_path):
+    with pytest.raises(ValueError, match="unique"):
+        analyse_point_cloud("unused.geojson", "unused.las", tmp_path, vegetation_classes=[3, 3])
