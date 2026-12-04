@@ -53,10 +53,10 @@ def _build_corridor_summary(
             "z_median": None,
             "points_with_ground_reference": 0,
             "ground_reference_missing_points": count,
-            "height_above_ground_min": None,
-            "height_above_ground_mean": None,
-            "height_above_ground_median": None,
-            "height_above_ground_max": None,
+            "height_above_ground_source_unitsin_source_units": None,
+            "height_above_ground_source_unitsean_source_units": None,
+            "height_above_ground_source_unitsedian_source_units": None,
+            "height_above_ground_source_unitsax_source_units": None,
         }
         for vegetation_class in vegetation_classes:
             row[f"class_{vegetation_class}_points"] = 0
@@ -67,15 +67,15 @@ def _build_corridor_summary(
             row["z_max"] = float(elevations.max())
             row["z_mean"] = float(elevations.mean())
             row["z_median"] = float(elevations.median())
-            referenced = corridor_matches.dropna(subset=["height_above_ground_m"])
+            referenced = corridor_matches.dropna(subset=["height_above_ground_source_units"])
             row["points_with_ground_reference"] = len(referenced)
             row["ground_reference_missing_points"] = count - len(referenced)
             if not referenced.empty:
-                heights = referenced["height_above_ground_m"]
-                row["height_above_ground_min"] = float(heights.min())
-                row["height_above_ground_mean"] = float(heights.mean())
-                row["height_above_ground_median"] = float(heights.median())
-                row["height_above_ground_max"] = float(heights.max())
+                heights = referenced["height_above_ground_source_units"]
+                row["height_above_ground_source_unitsin_source_units"] = float(heights.min())
+                row["height_above_ground_source_unitsean_source_units"] = float(heights.mean())
+                row["height_above_ground_source_unitsedian_source_units"] = float(heights.median())
+                row["height_above_ground_source_unitsax_source_units"] = float(heights.max())
             counts = corridor_matches["classification"].value_counts()
             for vegetation_class in vegetation_classes:
                 row[f"class_{vegetation_class}_points"] = int(
@@ -248,7 +248,7 @@ def analyse_point_cloud(
     if not matches.empty:
         matches["ground_z_coordinate"] = np.nan
         matches["ground_distance_metres"] = np.nan
-        matches["height_above_ground_m"] = np.nan
+        matches["height_above_ground_source_units"] = np.nan
         matches["ground_reference_status"] = "missing"
         if len(ground_points):
             ground_tree = cKDTree(ground_points[:, :2])
@@ -262,7 +262,7 @@ def analyse_point_cloud(
                 vegetation_z = matches.loc[has_reference, "z_coordinate"].to_numpy()
                 matches.loc[has_reference, "ground_z_coordinate"] = ground_z
                 matches.loc[has_reference, "ground_distance_metres"] = distances[has_reference]
-                matches.loc[has_reference, "height_above_ground_m"] = vegetation_z - ground_z
+                matches.loc[has_reference, "height_above_ground_source_units"] = vegetation_z - ground_z
                 matches.loc[has_reference, "ground_reference_status"] = "estimated"
 
     output = Path(output_dir)
@@ -302,12 +302,12 @@ def analyse_point_cloud(
         "ground_class": ground_class,
         "ground_points_in_search_area": len(ground_points),
         "ground_search_distance_metres": ground_search_distance,
-        "points_with_ground_reference": int(matches["height_above_ground_m"].notna().sum()) if not matches.empty else 0,
-        "ground_reference_missing_points": int(matches["height_above_ground_m"].isna().sum()) if not matches.empty else 0,
-        "height_above_ground_min": float(matches["height_above_ground_m"].min()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_mean": float(matches["height_above_ground_m"].mean()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_median": float(matches["height_above_ground_m"].median()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_max": float(matches["height_above_ground_m"].max()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
+        "points_with_ground_reference": int(matches["height_above_ground_source_units"].notna().sum()) if not matches.empty else 0,
+        "ground_reference_missing_points": int(matches["height_above_ground_source_units"].isna().sum()) if not matches.empty else 0,
+        "height_above_ground_source_unitsin_source_units": float(matches["height_above_ground_source_units"].min()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
+        "height_above_ground_source_unitsean_source_units": float(matches["height_above_ground_source_units"].mean()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
+        "height_above_ground_source_unitsedian_source_units": float(matches["height_above_ground_source_units"].median()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
+        "height_above_ground_source_unitsax_source_units": float(matches["height_above_ground_source_units"].max()) if not matches.empty and matches["height_above_ground_source_units"].notna().any() else None,
         "z_min": float(matches["z_coordinate"].min()) if not matches.empty else None,
         "z_max": float(matches["z_coordinate"].max()) if not matches.empty else None,
         "z_mean": float(matches["z_coordinate"].mean()) if not matches.empty else None,
