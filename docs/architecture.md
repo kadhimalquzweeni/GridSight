@@ -97,3 +97,12 @@ Corridor + vegetation GeoJSON / LAS-LAZ
 - PDAL statistics are descriptive and do not certify source-data quality.
 - Open3D PLY previews are sampled visualisation outputs and do not preserve the analytical CRS metadata.
 - PostGIS stores the generated output features, not the original full-resolution LiDAR point cloud.
+
+
+## Windows desktop GIS interface
+
+GridSight.Desktop is a WPF .NET 8 Windows application and a presentation/orchestration client over GridSight.Core. The desktop layer loads the existing JSON configuration, resolves the repository's Python virtual environment when available, builds the same job options consumed by the CLI runner, and invokes the existing Python module. It does not implement geospatial algorithms itself.
+
+The initial workspace contains an overview dashboard, analysis configuration for vector and LAS/LAZ inputs, a processing console, analysis history and generated-output shortcuts. Run records and artifacts are written through the configured SQLite or PostgreSQL repository. If PostgreSQL is selected, the same PostGIS feature-import path used by the CLI is invoked after a successful run. The overview displays the existing Python-generated static map preview; it does not yet provide interactive GIS layer editing or map feature selection.
+
+The desktop application is added as a separate project in GridSight.sln. The existing CLI remains independently runnable. The WPF target is net8.0-windows and enables Windows targeting for solution restore/build from other environments where applicable.

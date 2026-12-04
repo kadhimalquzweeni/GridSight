@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GridSight.Cli", "src\GridSi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GridSight.Tests", "tests\GridSight.Tests\GridSight.Tests.csproj", "{2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A103}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GridSight.Desktop", "src\GridSight.Desktop\GridSight.Desktop.csproj", "{2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A104}"
+EndProject
 Global
  GlobalSection(SolutionConfigurationPlatforms) = preSolution
   Debug|Any CPU = Debug|Any CPU
@@ -26,5 +28,9 @@ Global
   {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A103}.Debug|Any CPU.Build.0 = Debug|Any CPU
   {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A103}.Release|Any CPU.ActiveCfg = Release|Any CPU
   {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A103}.Release|Any CPU.Build.0 = Release|Any CPU
+  {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A104}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+  {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A104}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A104}.Release|Any CPU.ActiveCfg = Release|Any CPU
+  {2D8A8D19-61F4-4AC5-9C8D-8F6B66B0A104}.Release|Any CPU.Build.0 = Release|Any CPU
  EndGlobalSection
 EndGlobal

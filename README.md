@@ -233,3 +233,30 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
 12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.
+
+
+## Milestone 13: Windows desktop GIS workspace
+
+GridSight.Desktop is a native WPF desktop application targeting .NET 8 for Windows. It provides a GIS-style workspace with an overview dashboard, vector/LiDAR analysis configuration, processing console, analysis history and access to generated outputs.
+
+The desktop app is a presentation and orchestration layer. It reuses GridSight.Core for configuration, Python process execution and persistence, and invokes the existing Python package for all geospatial processing. It does not duplicate the analysis algorithms. The configured SQLite or PostgreSQL provider is used for run history; when PostgreSQL is selected, generated GeoJSON features are imported into PostGIS through the existing spatial repository interface.
+
+### Launch the desktop application
+
+Open `dotnet/GridSight.sln` in Visual Studio, restore NuGet packages, then set **GridSight.Desktop** as the startup project. Alternatively, from the repository root:
+
+```powershell
+dotnet run --project dotnet/src/GridSight.Desktop
+```
+
+The application locates `dotnet/config/gridsight.json` from the repository root. If a repository-local `.venv` exists, its `Scripts/python.exe` is preferred automatically; otherwise the configured Python executable is used. The app reads the same database provider and PostgreSQL connection-string environment variable as the CLI.
+
+The initial desktop milestone includes:
+- Overview cards for run count, latest status and active database provider.
+- A preview of the generated `corridor_map.png`, with quick access to the HTML report and output directory.
+- A new-analysis screen for corridor GeoJSON plus either vegetation GeoJSON or a LAS/LAZ point cloud.
+- Configurable buffer distance and output directory.
+- A processing console, run cancellation and persisted run status/output.
+- Analysis history backed by the configured SQLite or PostgreSQL repository.
+
+The map panel currently previews the Python-generated static corridor map. Interactive layer rendering, feature selection, map navigation and spatial querying from the desktop map are planned as a subsequent GIS viewer milestone. The safety disclaimer remains visible in the application: all results are illustrative and must not be used for real-world electrical safety or vegetation-clearance decisions.

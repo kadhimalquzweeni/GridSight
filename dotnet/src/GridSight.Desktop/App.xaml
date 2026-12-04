@@ -1,0 +1,80 @@
+<Application x:Class="GridSight.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="CanvasBrush" Color="#101820"/>
+        <SolidColorBrush x:Key="PanelBrush" Color="#17232D"/>
+        <SolidColorBrush x:Key="PanelAltBrush" Color="#1D2B36"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#2B3B47"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#E7EEF3"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#91A3AF"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#39B6A5"/>
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#54C9B8"/>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="#E7EEF3"/>
+            <Setter Property="Background" Value="#111C24"/>
+            <Setter Property="BorderBrush" Value="#344653"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#17232D"/>
+            <Setter Property="Background" Value="#E7EEF3"/>
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#E7EEF3"/>
+            <Setter Property="Background" Value="#263744"/>
+            <Setter Property="BorderBrush" Value="#3A4D5A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,9"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="#09201D"/>
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="Margin" Value="0,3,0,3"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="#17232D"/>
+            <Setter Property="Foreground" Value="#E7EEF3"/>
+            <Setter Property="BorderBrush" Value="#2B3B47"/>
+            <Setter Property="RowBackground" Value="#17232D"/>
+            <Setter Property="AlternatingRowBackground" Value="#1B2934"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#2B3B47"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="RowHeight" Value="38"/>
+            <Setter Property="ColumnHeaderHeight" Value="38"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#22323E"/>
+            <Setter Property="Foreground" Value="#AFC0CA"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="#2B3B47"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+    </Application.Resources>
+</Application>
