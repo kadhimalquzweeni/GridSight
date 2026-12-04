@@ -382,12 +382,13 @@ public partial class MainWindow : Window
                 _terminalCommandCompletion?.TrySetResult(true);
                 return;
             }
-            Dispatcher.BeginInvoke(() => AppendTerminalOutput(args.Data));
+            var line = args.Data;
+            Dispatcher.InvokeAsync(() => AppendTerminalOutput(line));
         };
         process.ErrorDataReceived += (_, args) =>
         {
             if (args.Data is not null)
-                Dispatcher.BeginInvoke(() => AppendTerminalOutput(args.Data));
+                Dispatcher.InvokeAsync(() => AppendTerminalOutput(args.Data));
         };
         process.Exited += (_, _) => _terminalCommandCompletion?.TrySetResult(true);
 
