@@ -208,6 +208,30 @@ def analyse_corridor(
     }
     pd.DataFrame([summary]).to_csv(csv_path, index=False)
 
+    grouped_matches = {
+        int(feature_id): group
+        for feature_id, group in matches.groupby(matched_feature_column)
+    } if not matches.empty else {}
+    corridor_rows: list[dict[str, object]] = []
+    for feature_id, corridor_feature in corridor_metric.iterrows():
+        corridor_matches = grouped_matches.get(feature_id)
+        distances = corridor_matches["distance_to_corridor_metres"] if corridor_matches is not None else pd.Series(dtype="float64")
+        bands = corridor_matches["distance_band"] if corridor_matches is not None else pd.Series(dtype="object")
+        corridor_rows.append({
+            "corridor_feature_id": feature_id,
+            "corridor_id": corridor_ids[feature_id],
+            "corridor_length_metres": float(corridor_feature.geometry.length),
+            "observations_within_buffer": 0 if corridor_matches is None else len(corridor_matches),
+            "nearest_observation_distance_metres": float(distances.min()) if not distances.empty else None,
+            "mean_observation_distance_metres": float(distances.mean()) if not distances.empty else None,
+            "observations_0_to_5m": int((bands == "0-5 m").sum()),
+            "observations_5_to_10m": int((bands == "5-10 m").sum()),
+            "observations_10_to_25m": int((bands == "10-25 m").sum()),
+            "observations_25_plus_m": int((bands == "25+ m").sum()),
+        })
+    corridor_summary_path = output / "corridor_summary.csv"
+    pd.DataFrame(corridor_rows).to_csv(corridor_summary_path, index=False)
+
     LOGGER.info(
         "Processed %d corridor features and %d vegetation features; %d observations matched.",
         corridor_quality["features_used"],
