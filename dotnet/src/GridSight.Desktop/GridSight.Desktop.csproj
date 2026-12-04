@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>GridSight.Desktop</RootNamespace>
+    <StartupObject>GridSight.Desktop.App</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GridSight.Core\GridSight.Core.csproj" />

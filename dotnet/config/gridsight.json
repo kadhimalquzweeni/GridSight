@@ -1,6 +1,6 @@
 {
   "pythonWorkingDirectory": "../..",
-  "databaseProvider": "SQLite",
+  "databaseProvider": "PostgreSQL",
   "databasePath": "../data/gridsight.db",
   "postgresSqlConnectionStringEnvironmentVariable": "GRIDSIGHT_POSTGRES_CONNECTION_STRING",
   "job": {
@@ -9,7 +9,7 @@
     "pointCloudPath": null,
     "outputDirectory": "output",
     "bufferMeters": 25,
-    "vegetationClasses": [3, 4, 5],
+    "vegetationClasses": [ 3, 4, 5 ],
     "chunkSize": 100000,
     "logLevel": "INFO",
     "pythonExecutable": "python"
