@@ -15,3 +15,8 @@ bin/
 obj/
 .idea/
 .vscode/
+
+# Local SQLite database and journal files
+dotnet/data/*.db
+dotnet/data/*.db-shm
+dotnet/data/*.db-wal
