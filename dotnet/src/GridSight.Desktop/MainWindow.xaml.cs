@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         {
             DatabaseStatusText.Text = "Configuration unavailable";
             ConsoleOutputBox.Text = exception.ToString();
-            MessageBox.Show(this, exception.Message, "GridSight startup", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowError("GridSight startup", exception);
         }
     }
 
@@ -214,7 +214,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Unable to start analysis", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowError("Unable to start analysis", exception);
             RunStatusText.Text = "Ready to analyse";
         }
         finally
@@ -308,7 +308,7 @@ public partial class MainWindow : Window
     private async void RefreshHistory_Click(object sender, RoutedEventArgs e)
     {
         try { await RefreshHistoryAsync(); }
-        catch (Exception exception) { MessageBox.Show(this, exception.Message, "History unavailable", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception exception) { ShowError("History unavailable", exception); }
     }
 
     private async void RefreshDashboard_Click(object sender, RoutedEventArgs e) => await RefreshDashboardAsync();
@@ -390,7 +390,7 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
-        catch (Exception exception) { MessageBox.Show(this, exception.Message, "Unable to open output folder", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception exception) { ShowError("Unable to open output folder", exception); }
     }
 
     private void OpenLatestReport_Click(object sender, RoutedEventArgs e)
@@ -403,7 +403,13 @@ public partial class MainWindow : Window
             if (!File.Exists(path)) throw new FileNotFoundException("No HTML report has been generated yet.", path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
-        catch (Exception exception) { MessageBox.Show(this, exception.Message, "Report unavailable", MessageBoxButton.OK, MessageBoxImage.Information); }
+        catch (Exception exception) { ShowError("Report unavailable", exception); }
+    }
+
+    private void ShowError(string title, Exception exception)
+    {
+        var dialog = new ErrorDialog(title, exception.Message) { Owner = this };
+        dialog.ShowDialog();
     }
 
     private async void MainWindow_Closed(object? sender, EventArgs e)
