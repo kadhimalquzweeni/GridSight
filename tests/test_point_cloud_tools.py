@@ -1,0 +1,66 @@
+import json
+
+import laspy
+import numpy as np
+import pytest
+
+
+def create_sample_las(path):
+    header = laspy.LasHeader(point_format=3, version="1.2")
+    header.add_crs("EPSG:32630")
+    header.scales = np.array([0.001, 0.001, 0.001])
+    header.offsets = np.array([500000.0, 5970000.0, 0.0])
+    cloud = laspy.LasData(header)
+    cloud.x = [500000.0, 500001.0, 500002.0, 500003.0, 500004.0]
+    cloud.y = [5970000.0, 5970001.0, 5970002.0, 5970003.0, 5970004.0]
+    cloud.z = [20.0, 21.0, 22.0, 23.0, 24.0]
+    cloud.classification = np.array([2, 3, 4, 5, 1], dtype=np.uint8)
+    cloud.return_number = np.ones(5, dtype=np.uint8)
+    cloud.number_of_returns = np.ones(5, dtype=np.uint8)
+    cloud.write(path)
+
+
+def test_open3d_preview_rejects_invalid_sample_limit_before_importing_open3d(tmp_path):
+    from gridsight_pipeline.point_cloud_tools import create_open3d_preview
+
+    source = tmp_path / "sample.las"
+    source.write_bytes(b"placeholder")
+    with pytest.raises(ValueError, match="max_points"):
+        create_open3d_preview(source, tmp_path / "preview.ply", max_points=0)
+
+
+def test_open3d_preview_exports_a_bounded_classification_coloured_ply(tmp_path):
+    pytest.importorskip("open3d")
+    from gridsight_pipeline.point_cloud_tools import create_open3d_preview
+
+    source = tmp_path / "sample.las"
+    output = tmp_path / "preview.ply"
+    create_sample_las(source)
+
+    preview_path, metrics = create_open3d_preview(
+        source, output, max_points=2, chunk_size=2
+    )
+
+    assert preview_path == output
+    assert output.is_file()
+    assert metrics["source_points"] == 5
+    assert metrics["sampled_points"] == 2
+    assert metrics["preview_points"] == 2
+
+
+def test_pdal_summary_exports_pipeline_statistics(tmp_path):
+    pytest.importorskip("pdal")
+    from gridsight_pipeline.point_cloud_tools import generate_pdal_summary
+
+    source = tmp_path / "sample.las"
+    output = tmp_path / "pdal_summary.json"
+    create_sample_las(source)
+
+    summary_path, result = generate_pdal_summary(source, output)
+
+    assert summary_path == output
+    assert output.is_file()
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    assert result["points_processed"] == 5
+    assert saved["points_processed"] == 5
+    assert saved["dimensions"] == ["X", "Y", "Z", "Classification"]

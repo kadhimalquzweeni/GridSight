@@ -12,9 +12,19 @@ The reporting module creates a PNG corridor overview and a self-contained HTML r
 
 ## Prefect orchestration
 
-Prefect is an optional dependency and orchestration layer. The `run_corridor_analysis` flow validates the selected input mode, runs the existing vector or LiDAR analysis in a task, then passes that task's output paths to a report-generation task. The tasks call the same functions used by the standard CLI; analysis logic is not duplicated. The flow returns a structured result containing workflow type, matched observation count and generated artefact paths.
+Prefect is an optional dependency and orchestration layer. The `run_corridor_analysis` flow runs the existing vector or LiDAR analysis in a task, then passes its output paths to a report-generation task. Optional PDAL statistics and Open3D preview/viewer operations can be invoked as additional tasks. The tasks call the same processing functions used by the standard CLI; analysis logic is not duplicated. The flow returns a structured result containing workflow type, matched observation count and generated artefact paths.
 
 The direct CLI invocation runs the flow locally and does not require a Prefect server, worker, deployment or hosted account. The standard non-Prefect CLI remains the default. Keeping Prefect in an optional package extra avoids adding orchestration dependencies to users who only need the geospatial pipeline.
+
+## PDAL point-cloud statistics
+
+The optional PDAL integration builds a JSON pipeline containing a LAS reader and the `filters.stats` stage for X, Y, Z and Classification. It writes PDAL's metadata and point count to `pdal_summary.json`. This provides an independent point-cloud inspection path without changing the laspy-based corridor analysis.
+
+The PDAL Python bindings depend on the native PDAL library. On Windows, the documented setup uses the conda-forge `pdal` and `python-pdal` packages in the same environment.
+
+## Open3D visual inspection
+
+The optional Open3D integration reads LAS/LAZ data through laspy in chunks, samples a deterministic maximum number of points, and constructs an Open3D point cloud coloured by ASPRS classification. It can apply voxel downsampling in source coordinate units and writes a PLY preview. Interactive display is opt-in so batch and headless workflows can still export the preview without opening a GUI. PLY is a visualisation artefact and does not replace the georeferenced GeoJSON analysis outputs.
 
 ## .NET orchestration
 
@@ -80,8 +90,10 @@ Corridor + vegetation GeoJSON / LAS-LAZ
 
 - Sample data is synthetic.
 - Buffer distances are illustrative, not electrical clearance rules.
-- LAS/LAZ CRS metadata is required.
+- LAS/LAZ CRS metadata is required for the corridor analysis.
 - Metric operations use a local projected CRS; output GeoJSON and stored geometries use EPSG:4326.
 - Chunking reduces source point-cloud memory use, but matching points are retained until the output is written.
 - LAS/LAZ Z values are summarized in the source coordinate units; without a ground model they must not be interpreted as vegetation height above ground.
+- PDAL statistics are descriptive and do not certify source-data quality.
+- Open3D PLY previews are sampled visualisation outputs and do not preserve the analytical CRS metadata.
 - PostGIS stores the generated output features, not the original full-resolution LiDAR point cloud.

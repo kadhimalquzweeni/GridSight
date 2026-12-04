@@ -22,6 +22,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 orchestration = ["prefect>=3.0,<4.0"]
+pdal = ["pdal>=3.5"]
+open3d = ["open3d>=0.19"]
 
 [project.scripts]
 gridsight = "gridsight_pipeline.cli:main"

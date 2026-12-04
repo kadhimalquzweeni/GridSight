@@ -35,6 +35,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of LAS/LAZ points to read per chunk (default: 100000)"
     )
     parser.add_argument(
+        "--pdal-summary",
+        action="store_true",
+        help="Run PDAL statistics on the input LAS/LAZ and write pdal_summary.json",
+    )
+    parser.add_argument(
+        "--open3d-preview",
+        action="store_true",
+        help="Export a classification-coloured, sampled Open3D PLY preview",
+    )
+    parser.add_argument(
+        "--visualize-point-cloud",
+        action="store_true",
+        help="Open the Open3D preview in an interactive desktop window",
+    )
+    parser.add_argument(
+        "--preview-max-points", type=int, default=250_000,
+        help="Maximum source points sampled for the Open3D preview (default: 250000)",
+    )
+    parser.add_argument(
+        "--preview-voxel-size", type=float, default=0.0,
+        help="Optional Open3D voxel size in source coordinate units (default: disabled)",
+    )
+    parser.add_argument(
         "--orchestrated",
         action="store_true",
         help="Run analysis and reporting as a Prefect flow (install the orchestration extra)",
@@ -52,6 +75,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=getattr(logging, args.log_level), format="%(levelname)s: %(message)s"
     )
 
+    uses_point_cloud_tools = (
+        args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
+    )
+    if uses_point_cloud_tools and not args.point_cloud:
+        build_parser().error("PDAL and Open3D options require --point-cloud")
+
     if args.orchestrated:
         try:
             from gridsight_pipeline.orchestration import run_corridor_analysis
@@ -66,11 +95,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 chunk_size=args.chunk_size,
                 ground_class=args.ground_class,
                 ground_search_distance=args.ground_search_distance,
+                pdal_summary=args.pdal_summary,
+                open3d_preview=args.open3d_preview or args.visualize_point_cloud,
+                visualize_point_cloud=args.visualize_point_cloud,
+                preview_max_points=args.preview_max_points,
+                preview_voxel_size=args.preview_voxel_size,
             )
         except ImportError as exc:
             logging.error(
-                "Prefect is not installed. Install it with: "
-                'python -m pip install -e ".[orchestration]" (%s)',
+                "An optional dependency is not installed. Check the installation "
+                "instructions in README.md (%s)",
                 exc,
             )
             return 1
@@ -86,6 +120,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         logging.info("Summary output: %s", result["summary_path"])
         if result.get("corridor_summary_path"):
             logging.info("Corridor summary: %s", result["corridor_summary_path"])
+        if result.get("pdal_summary_path"):
+            logging.info("PDAL summary: %s", result["pdal_summary_path"])
+        if result.get("open3d_preview_path"):
+            logging.info("Open3D preview: %s", result["open3d_preview_path"])
         logging.info("Map output: %s", result["map_path"])
         logging.info("HTML report: %s", result["report_path"])
         return 0
@@ -108,6 +146,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.info("Found %d observations inside the illustrative buffer.", match_count)
     logging.info("GeoJSON output: %s", geojson_path)
     logging.info("Summary output: %s", csv_path)
+
+    if args.point_cloud and uses_point_cloud_tools:
+        try:
+            from gridsight_pipeline.point_cloud_tools import (
+                create_open3d_preview,
+                generate_pdal_summary,
+                visualize_open3d_preview,
+            )
+
+            if args.pdal_summary:
+                pdal_path, _ = generate_pdal_summary(
+                    args.point_cloud, Path(args.output) / "pdal_summary.json"
+                )
+                logging.info("PDAL summary: %s", pdal_path)
+
+            preview_path = None
+            if args.open3d_preview or args.visualize_point_cloud:
+                preview_path, preview_metrics = create_open3d_preview(
+                    args.point_cloud,
+                    Path(args.output) / "point_cloud_preview.ply",
+                    max_points=args.preview_max_points,
+                    voxel_size=args.preview_voxel_size,
+                    chunk_size=args.chunk_size,
+                )
+                logging.info("Open3D preview: %s", preview_path)
+                logging.info("Open3D preview metrics: %s", preview_metrics)
+
+            if args.visualize_point_cloud and preview_path is not None:
+                visualize_open3d_preview(preview_path)
+        except Exception:
+            logging.exception("Optional PDAL/Open3D processing failed")
+            return 1
+
     try:
         summary_paths = [csv_path]
         corridor_name = "corridor_lidar_summary.csv" if args.point_cloud else "corridor_summary.csv"

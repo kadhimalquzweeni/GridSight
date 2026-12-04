@@ -6,7 +6,7 @@ GridSight is a learning project exploring geospatial data processing for electri
 
 ## Milestones 1–2: Python geospatial pipeline
 
-The vector pipeline reads corridor and vegetation GeoJSON, validates features and coordinate reference systems, projects the data into a local metric CRS, creates an illustrative buffer, identifies nearby observations, measures distance to the corridor centre-line, assigns descriptive 0–5 m, 5–10 m, 10–25 m and 25+ m descriptive distance bands, and exports GeoJSON and CSV reports.
+The vector pipeline reads corridor and vegetation GeoJSON, validates features and coordinate reference systems, projects the data into a local metric CRS, creates an illustrative buffer, identifies nearby observations, measures distance to the corridor centre-line, assigns descriptive 0–5 m, 5–10 m, 10–25 m and 25+ m distance bands, and exports GeoJSON and CSV reports.
 
 GridSight also reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON. The reports include overall classification and source Z-coordinate statistics plus a per-corridor CSV with matched point counts, class counts, point density per hectare and height-above-ground summaries, centre-line proximity statistics and distance-band counts. Class 2 points are used as ground references by default. Each matched vegetation point is associated with the nearest classified ground return within a configurable search distance (10 metres by default); its height estimate is the vegetation Z minus the ground Z, expressed in the source Z-coordinate units. Points without a nearby ground reference remain unmeasured. This nearest-return estimate is not a terrain model and is not suitable for engineering clearance decisions.
 
@@ -16,9 +16,9 @@ The vector workflow also exports `corridor_summary.csv` with per-corridor observ
 
 ## Milestone 11: Prefect workflow orchestration
 
-Prefect is an optional orchestration layer around the existing Python pipeline; it does not replace or duplicate the geospatial analysis functions. The flow runs the selected vector or LiDAR analysis as a task, then generates the map and HTML report as a dependent task. The flow returns the paths to the generated artefacts and the number of matched observations.
+Prefect is an optional orchestration layer around the existing Python pipeline; it does not replace or duplicate the geospatial analysis functions. The flow runs the selected vector or LiDAR analysis as a task, then generates the map and HTML report as a dependent task. Optional PDAL and Open3D operations can also be represented as tasks when requested. The flow returns the paths to generated artefacts and the number of matched observations.
 
-Install the optional dependency:
+Install Prefect:
 
 ```powershell
 python -m pip install -e ".[orchestration]"
@@ -36,7 +36,62 @@ Run a LiDAR workflow through Prefect:
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --buffer-meters 25 --orchestrated
 ```
 
-The flow runs locally when invoked from the CLI. A Prefect server, worker, Docker service or hosted account is not required for these direct runs. The original CLI behaviour remains the default when `--orchestrated` is omitted. Prefect is kept out of the core dependency list so users who do not need orchestration do not install its additional packages.
+The flow runs locally when invoked from the CLI. A Prefect server, worker, Docker service or hosted account is not required for these direct runs. The original CLI behaviour remains the default when `--orchestrated` is omitted. Prefect is kept out of the core dependency list.
+
+## Milestone 12: PDAL processing and Open3D preview
+
+PDAL provides an independent point-cloud processing path. The optional `--pdal-summary` operation runs a PDAL LAS reader followed by `filters.stats` and writes the resulting dimension statistics and PDAL metadata to `pdal_summary.json`. This is an additional inspection report; it does not change the existing laspy-based corridor analysis results.
+
+Open3D creates a classification-coloured PLY preview from the source LAS/LAZ. It reads the input in chunks, samples a bounded number of points to control memory use, and can optionally apply voxel downsampling before export. The preview uses source coordinate units. It is for visual inspection only and is not a georeferenced analytical output or an engineering assessment.
+
+### Open3D setup
+
+In the existing Python virtual environment:
+
+```powershell
+python -m pip install -e ".[open3d]"
+```
+
+### PDAL setup on Windows
+
+PDAL's Python bindings require the native PDAL library. The recommended Windows setup is a separate Conda environment with both the PDAL application and Python bindings installed from conda-forge:
+
+```powershell
+conda create -n gridsight-pdal python=3.11
+conda activate gridsight-pdal
+conda install -c conda-forge pdal python-pdal
+python -m pip install -e ".[dev,open3d]"
+```
+
+Use that environment's Python executable when running PDAL-enabled GridSight commands. If the native PDAL library is already installed and discoverable in another environment, the Python binding can also be installed with `python -m pip install -e ".[pdal]"`.
+
+### Run PDAL statistics
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --pdal-summary
+```
+
+This writes `output/pdal_summary.json`.
+
+### Export an Open3D preview
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --open3d-preview
+```
+
+This writes `output/point_cloud_preview.ply`. To open the interactive Open3D viewer as well:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --visualize-point-cloud
+```
+
+The preview is capped at 250,000 sampled points by default. Adjust it and optionally downsample by voxel size (in source coordinate units):
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --open3d-preview --preview-max-points 100000 --preview-voxel-size 0.5
+```
+
+The PDAL and Open3D options require `--point-cloud`. They can also be combined with `--orchestrated` after installing Prefect.
 
 ## Milestone 3: .NET CLI and reusable library
 
@@ -140,17 +195,19 @@ python -m pytest
 dotnet test dotnet/GridSight.sln
 ```
 
-The Prefect-specific tests are skipped when the optional Prefect package is not installed. To include them, install both extras:
+Prefect-specific tests are skipped when Prefect is not installed. PDAL/Open3D integration tests are skipped when their respective optional libraries are unavailable. To install the Python test and Prefect dependencies:
 
 ```powershell
-python -m pip install -e ".[dev,orchestration]"
+python -m pip install -e ".[dev,orchestration,open3d]"
 ```
+
+PDAL integration tests run in an environment where the PDAL native library and Python bindings are installed.
 
 To run the PostGIS integration test locally, start Docker Compose and set `GRIDSIGHT_POSTGRES_CONNECTION_STRING` before running `dotnet test`. Without that variable the integration test exits without attempting a database connection; CI always supplies it.
 
 ## Project layout
 
-- `src/gridsight_pipeline/`: Python vector, LiDAR, reporting and orchestration modules
+- `src/gridsight_pipeline/`: Python vector, LiDAR, PDAL, Open3D, reporting and orchestration modules
 - `dotnet/src/GridSight.Core/`: reusable .NET library, process runner and database repositories
 - `dotnet/src/GridSight.Cli/`: .NET command-line application
 - `dotnet/tests/GridSight.Tests/`: xUnit and PostGIS integration tests
@@ -175,4 +232,4 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. PDAL-based point-cloud processing and Open3D point-cloud inspection/visualisation.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.
