@@ -4,14 +4,18 @@ import pytest
 
 prefect = pytest.importorskip("prefect")
 
-from gridsight_pipeline.orchestration import run_corridor_analysis
+from gridsight_pipeline.orchestration import (
+    generate_report_task,
+    run_analysis_task,
+    run_corridor_analysis,
+)
 
 
 def _write_geojson(path, feature_collection):
     path.write_text(json.dumps(feature_collection), encoding="utf-8")
 
 
-def test_orchestrated_vector_workflow_runs_analysis_and_reporting(tmp_path):
+def test_prefect_tasks_run_vector_analysis_and_reporting(tmp_path):
     corridor = tmp_path / "corridor.geojson"
     vegetation = tmp_path / "vegetation.geojson"
     output = tmp_path / "output"
@@ -56,21 +60,32 @@ def test_orchestrated_vector_workflow_runs_analysis_and_reporting(tmp_path):
         },
     )
 
-    # Calling the flow function directly keeps this test local and avoids
-    # requiring a running Prefect server or worker.
-    result = run_corridor_analysis.fn(
+    # Exercise the task functions without starting a Prefect server or worker.
+    analysis = run_analysis_task.fn(
         corridor_path=str(corridor),
-        vegetation_path=str(vegetation),
         output_dir=str(output),
+        vegetation_path=str(vegetation),
+        point_cloud_path=None,
+        buffer_meters=25.0,
+        vegetation_classes=[3, 4, 5],
+        chunk_size=100_000,
+        ground_class=2,
+        ground_search_distance=10.0,
+    )
+    report = generate_report_task.fn(
+        corridor_path=str(corridor),
+        output_dir=str(output),
+        analysis_result=analysis,
     )
 
-    assert result["workflow"] == "vector"
-    assert result["match_count"] == 1
+    assert analysis["workflow"] == "vector"
+    assert analysis["match_count"] == 1
     assert (output / "nearby_vegetation.geojson").is_file()
     assert (output / "summary.csv").is_file()
     assert (output / "corridor_summary.csv").is_file()
     assert (output / "corridor_map.png").is_file()
     assert (output / "report.html").is_file()
+    assert report["report_path"].endswith("report.html")
 
 
 def test_orchestration_requires_exactly_one_analysis_input(tmp_path):
