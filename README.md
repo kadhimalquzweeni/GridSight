@@ -31,7 +31,7 @@ PostgreSQL/PostGIS adds:
 
 ### Start PostGIS with Docker Compose
 
-Copy `.env.example` to `.env` and adjust the local credentials if desired. Then run:
+Copy `.env.example` to `.env` and adjust the local credentials if desired. In PowerShell, use `Copy-Item .env.example .env`. Then run:
 
 ```powershell
 docker compose up -d
