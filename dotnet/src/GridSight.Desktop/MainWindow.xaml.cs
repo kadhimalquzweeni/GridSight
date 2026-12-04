@@ -16,6 +16,10 @@ public partial class MainWindow : Window
     private IAnalysisRunRepository? _repository;
     private CancellationTokenSource? _runCancellation;
     private bool _isRunning;
+    private Process? _terminalProcess;
+    private TaskCompletionSource<bool>? _terminalCommandCompletion;
+    private const string TerminalCommandMarker = "__GRIDSIGHT_COMMAND_COMPLETE_7F3A__";
+    private bool _terminalCommandRunning;
 
     public MainWindow()
     {
@@ -318,6 +322,7 @@ public partial class MainWindow : Window
         DashboardPage.Visibility = Visibility.Visible;
         AnalysisPage.Visibility = Visibility.Collapsed;
         HistoryPage.Visibility = Visibility.Collapsed;
+        TerminalPage.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / OVERVIEW", "Corridor overview", "Monitor analysis activity and inspect generated geospatial outputs.");
         _ = RefreshDashboardAsync();
     }
@@ -327,6 +332,7 @@ public partial class MainWindow : Window
         DashboardPage.Visibility = Visibility.Collapsed;
         AnalysisPage.Visibility = Visibility.Visible;
         HistoryPage.Visibility = Visibility.Collapsed;
+        TerminalPage.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / ANALYSIS", "New corridor analysis", "Configure a vector or LiDAR workflow using the existing Python engine.");
     }
 
@@ -335,8 +341,163 @@ public partial class MainWindow : Window
         DashboardPage.Visibility = Visibility.Collapsed;
         AnalysisPage.Visibility = Visibility.Collapsed;
         HistoryPage.Visibility = Visibility.Visible;
+        TerminalPage.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / RECORDS", "Analysis history", "Review previous processing runs and their execution status.");
         _ = RefreshHistoryAsync();
+    }
+
+    private async void TerminalNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardPage.Visibility = Visibility.Collapsed;
+        AnalysisPage.Visibility = Visibility.Collapsed;
+        HistoryPage.Visibility = Visibility.Collapsed;
+        TerminalPage.Visibility = Visibility.Visible;
+        SetPageHeader("WORKSPACE / TOOLS", "PowerShell terminal", "Run local development, Docker, Python and .NET commands without leaving GridSight.");
+        await StartTerminalAsync();
+        TerminalCommandBox.Focus();
+    }
+
+    private async Task StartTerminalAsync()
+    {
+        if (_terminalProcess is { HasExited: false }) return;
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = "-NoLogo -NoProfile",
+            WorkingDirectory = _repositoryRoot ?? Environment.CurrentDirectory,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+        process.OutputDataReceived += (_, args) =>
+        {
+            if (args.Data is null) return;
+            if (args.Data == TerminalCommandMarker)
+            {
+                _terminalCommandCompletion?.TrySetResult(true);
+                return;
+            }
+            Dispatcher.BeginInvoke(() => AppendTerminalOutput(args.Data));
+        };
+        process.ErrorDataReceived += (_, args) =>
+        {
+            if (args.Data is not null)
+                Dispatcher.BeginInvoke(() => AppendTerminalOutput(args.Data));
+        };
+        process.Exited += (_, _) => _terminalCommandCompletion?.TrySetResult(true);
+
+        try
+        {
+            if (!process.Start()) throw new InvalidOperationException("PowerShell could not be started.");
+            _terminalProcess = process;
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            TerminalWorkingDirectoryText.Text = $"PowerShell  •  {startInfo.WorkingDirectory}";
+            AppendTerminalOutput("GridSight integrated PowerShell");
+            AppendTerminalOutput("Commands run in the repository directory. Environment changes apply to this terminal session.");
+            AppendTerminalOutput(string.Empty);
+            await SendTerminalCommandAsync("$PSVersionTable.PSVersion.ToString()", false);
+        }
+        catch (Exception exception)
+        {
+            process.Dispose();
+            _terminalProcess = null;
+            TerminalWorkingDirectoryText.Text = "PowerShell unavailable";
+            AppendTerminalOutput($"Unable to start PowerShell: {exception.Message}");
+        }
+    }
+
+    private async Task SendTerminalCommandAsync(string command, bool echoCommand = true)
+    {
+        if (_terminalCommandRunning) return;
+        if (_terminalProcess is null || _terminalProcess.HasExited)
+        {
+            AppendTerminalOutput("PowerShell is not running. Select PowerShell in the sidebar to start a new session.");
+            return;
+        }
+
+        _terminalCommandRunning = true;
+        TerminalRunButton.IsEnabled = false;
+        try
+        {
+            if (echoCommand)
+                AppendTerminalOutput($"PS> {command}");
+
+            _terminalCommandCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await _terminalProcess.StandardInput.WriteLineAsync(command);
+            await _terminalProcess.StandardInput.WriteLineAsync($"Write-Output '{TerminalCommandMarker}'");
+            await _terminalCommandCompletion.Task.WaitAsync(TimeSpan.FromMinutes(30));
+        }
+        catch (TimeoutException)
+        {
+            AppendTerminalOutput("Command is still running or waiting for interactive input. Stop the shell to terminate it.");
+        }
+        catch (Exception exception)
+        {
+            AppendTerminalOutput($"Terminal error: {exception.Message}");
+        }
+        finally
+        {
+            _terminalCommandRunning = false;
+            TerminalRunButton.IsEnabled = true;
+            TerminalCommandBox.Focus();
+        }
+    }
+
+    private async void RunTerminalCommand_Click(object sender, RoutedEventArgs e)
+    {
+        var command = TerminalCommandBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(command)) return;
+        TerminalCommandBox.Clear();
+        await SendTerminalCommandAsync(command);
+    }
+
+    private async void TerminalCommandBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        e.Handled = true;
+        await RunTerminalCommand_ClickAsync();
+    }
+
+    private async Task RunTerminalCommand_ClickAsync()
+    {
+        var command = TerminalCommandBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(command)) return;
+        TerminalCommandBox.Clear();
+        await SendTerminalCommandAsync(command);
+    }
+
+    private void AppendTerminalOutput(string text)
+    {
+        TerminalOutputBox.AppendText(text + Environment.NewLine);
+        TerminalOutputBox.ScrollToEnd();
+    }
+
+    private void CopyTerminalOutput_Click(object sender, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(TerminalOutputBox.Text); }
+        catch (Exception exception) { AppendTerminalOutput($"Unable to copy output: {exception.Message}"); }
+    }
+
+    private void ClearTerminalOutput_Click(object sender, RoutedEventArgs e) => TerminalOutputBox.Clear();
+
+    private void StopTerminal_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_terminalProcess is { HasExited: false })
+                _terminalProcess.Kill(entireProcessTree: true);
+            _terminalProcess?.Dispose();
+            _terminalProcess = null;
+            TerminalWorkingDirectoryText.Text = "PowerShell stopped";
+            AppendTerminalOutput("PowerShell session stopped.");
+        }
+        catch (Exception exception) { AppendTerminalOutput($"Unable to stop PowerShell: {exception.Message}"); }
     }
 
     private void SetPageHeader(string eyebrow, string title, string subtitle)
@@ -415,6 +576,8 @@ public partial class MainWindow : Window
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
         _runCancellation?.Cancel();
+        if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
+        _terminalProcess?.Dispose();
         if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
     }
 }
