@@ -13,8 +13,7 @@ import geopandas as gpd
 import laspy
 import numpy as np
 import pandas as pd
-from pyproj import Transformer
-from scipy.spatial import cKDTree
+from pyproj import CRS, Transformer
 
 from gridsight_pipeline.pipeline import CORRIDOR_GEOMETRY_TYPES, _load_vector_dataset
 
@@ -51,12 +50,6 @@ def _build_corridor_summary(
             "z_max": None,
             "z_mean": None,
             "z_median": None,
-            "points_with_ground_reference": 0,
-            "ground_reference_missing_points": count,
-            "height_above_ground_min": None,
-            "height_above_ground_mean": None,
-            "height_above_ground_median": None,
-            "height_above_ground_max": None,
         }
         for vegetation_class in vegetation_classes:
             row[f"class_{vegetation_class}_points"] = 0
@@ -67,15 +60,6 @@ def _build_corridor_summary(
             row["z_max"] = float(elevations.max())
             row["z_mean"] = float(elevations.mean())
             row["z_median"] = float(elevations.median())
-            referenced = corridor_matches.dropna(subset=["height_above_ground_m"])
-            row["points_with_ground_reference"] = len(referenced)
-            row["ground_reference_missing_points"] = count - len(referenced)
-            if not referenced.empty:
-                heights = referenced["height_above_ground_m"]
-                row["height_above_ground_min"] = float(heights.min())
-                row["height_above_ground_mean"] = float(heights.mean())
-                row["height_above_ground_median"] = float(heights.median())
-                row["height_above_ground_max"] = float(heights.max())
             counts = corridor_matches["classification"].value_counts()
             for vegetation_class in vegetation_classes:
                 row[f"class_{vegetation_class}_points"] = int(
@@ -93,18 +77,12 @@ def analyse_point_cloud(
     buffer_meters: float = 25.0,
     vegetation_classes: Iterable[int] = DEFAULT_VEGETATION_CLASSES,
     chunk_size: int = 100_000,
-    ground_class: int = 2,
-    ground_search_distance: float = 10.0,
 ) -> tuple[Path, Path, int]:
     """Find classified vegetation LiDAR points inside an illustrative buffer."""
     if not math.isfinite(buffer_meters) or buffer_meters <= 0:
         raise ValueError("buffer_meters must be a finite number greater than zero")
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than zero")
-    if ground_class < 0 or ground_class > 255:
-        raise ValueError("ground_class must be a LAS classification value from 0 to 255")
-    if not math.isfinite(ground_search_distance) or ground_search_distance <= 0:
-        raise ValueError("ground_search_distance must be a finite number greater than zero")
 
     classes = tuple(sorted(set(int(value) for value in vegetation_classes)))
     if not classes or any(value < 0 or value > 255 for value in classes):
@@ -141,7 +119,6 @@ def analyse_point_cloud(
     )
 
     matched_chunks: list[gpd.GeoDataFrame] = []
-    ground_chunks: list[np.ndarray] = []
     class_counts: Counter[int] = Counter()
     points_read = 0
     vegetation_points_read = 0
@@ -167,17 +144,15 @@ def analyse_point_cloud(
             class_counts.update(int(value) for value in classifications)
 
             vegetation_mask = np.isin(classifications, classes)
-            ground_mask = classifications == ground_class
-            candidate_mask = vegetation_mask | ground_mask
-            if not candidate_mask.any():
+            if not vegetation_mask.any():
                 continue
 
             vegetation_points_read += int(vegetation_mask.sum())
-            x = np.asarray(chunk.x)[candidate_mask]
-            y = np.asarray(chunk.y)[candidate_mask]
-            z = np.asarray(chunk.z)[candidate_mask]
-            selected_classes = classifications[candidate_mask]
-            point_ids = np.arange(chunk_start, chunk_start + chunk_length)[candidate_mask]
+            x = np.asarray(chunk.x)[vegetation_mask]
+            y = np.asarray(chunk.y)[vegetation_mask]
+            z = np.asarray(chunk.z)[vegetation_mask]
+            selected_classes = classifications[vegetation_mask]
+            point_ids = np.arange(chunk_start, chunk_start + chunk_length)[vegetation_mask]
 
             finite = np.isfinite(x) & np.isfinite(y) & np.isfinite(z)
             invalid_coordinate_points += int((~finite).sum())
@@ -205,27 +180,11 @@ def analyse_point_cloud(
                 ),
                 crs=metric_crs,
             )
-            vegetation_frame = points_frame.loc[points_frame["classification"].isin(classes)]
-            ground_frame = points_frame.loc[points_frame["classification"] == ground_class]
             matches = gpd.sjoin(
-                vegetation_frame, buffers, how="inner", predicate="intersects"
+                points_frame, buffers, how="inner", predicate="intersects"
             ).drop(columns=["index_right"], errors="ignore")
             if not matches.empty:
                 matched_chunks.append(matches)
-
-            if not ground_frame.empty:
-                expanded_buffers = buffers.copy()
-                expanded_buffers.geometry = expanded_buffers.geometry.buffer(ground_search_distance)
-                nearby_ground = gpd.sjoin(
-                    ground_frame, expanded_buffers[["geometry"]],
-                    how="inner", predicate="intersects"
-                ).drop(columns=["index_right"], errors="ignore")
-                if not nearby_ground.empty:
-                    ground_chunks.append(np.column_stack((
-                        nearby_ground.geometry.x.to_numpy(),
-                        nearby_ground.geometry.y.to_numpy(),
-                        nearby_ground["z_coordinate"].to_numpy(),
-                    )))
 
     if matched_chunks:
         matches = gpd.GeoDataFrame(
@@ -243,27 +202,6 @@ def analyse_point_cloud(
             geometry=gpd.GeoSeries([], crs=metric_crs),
             crs=metric_crs,
         )
-
-    ground_points = np.vstack(ground_chunks) if ground_chunks else np.empty((0, 3))
-    if not matches.empty:
-        matches["ground_z_coordinate"] = np.nan
-        matches["ground_distance_metres"] = np.nan
-        matches["height_above_ground_m"] = np.nan
-        matches["ground_reference_status"] = "missing"
-        if len(ground_points):
-            ground_tree = cKDTree(ground_points[:, :2])
-            distances, nearest_indices = ground_tree.query(
-                np.column_stack((matches.geometry.x.to_numpy(), matches.geometry.y.to_numpy())),
-                distance_upper_bound=ground_search_distance,
-            )
-            has_reference = np.isfinite(distances) & (nearest_indices < len(ground_points))
-            if has_reference.any():
-                ground_z = ground_points[nearest_indices[has_reference], 2]
-                vegetation_z = matches.loc[has_reference, "z_coordinate"].to_numpy()
-                matches.loc[has_reference, "ground_z_coordinate"] = ground_z
-                matches.loc[has_reference, "ground_distance_metres"] = distances[has_reference]
-                matches.loc[has_reference, "height_above_ground_m"] = vegetation_z - ground_z
-                matches.loc[has_reference, "ground_reference_status"] = "estimated"
 
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -299,15 +237,6 @@ def analyse_point_cloud(
         "analysis_crs": str(metric_crs),
         "output_crs": "EPSG:4326",
         "chunk_size": chunk_size,
-        "ground_class": ground_class,
-        "ground_points_in_search_area": len(ground_points),
-        "ground_search_distance_metres": ground_search_distance,
-        "points_with_ground_reference": int(matches["height_above_ground_m"].notna().sum()) if not matches.empty else 0,
-        "ground_reference_missing_points": int(matches["height_above_ground_m"].isna().sum()) if not matches.empty else 0,
-        "height_above_ground_min": float(matches["height_above_ground_m"].min()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_mean": float(matches["height_above_ground_m"].mean()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_median": float(matches["height_above_ground_m"].median()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
-        "height_above_ground_max": float(matches["height_above_ground_m"].max()) if not matches.empty and matches["height_above_ground_m"].notna().any() else None,
         "z_min": float(matches["z_coordinate"].min()) if not matches.empty else None,
         "z_max": float(matches["z_coordinate"].max()) if not matches.empty else None,
         "z_mean": float(matches["z_coordinate"].mean()) if not matches.empty else None,

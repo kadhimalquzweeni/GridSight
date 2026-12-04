@@ -8,7 +8,7 @@ from gridsight_pipeline.point_cloud import analyse_point_cloud
 
 def create_sample_las(path):
     transformer = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
-    x, y = transformer.transform([-1.075, -1.075], [53.96005, 54.05])
+    x, y = transformer.transform([-1.075, -1.075, -1.075], [53.96005, 54.05, 53.96006])
     header = laspy.LasHeader(point_format=3, version="1.2")
     header.add_crs("EPSG:32630")
     header.scales = np.array([0.001, 0.001, 0.001])
@@ -16,10 +16,10 @@ def create_sample_las(path):
     cloud = laspy.LasData(header)
     cloud.x = x
     cloud.y = y
-    cloud.z = [24.0, 28.0]
-    cloud.classification = np.array([3, 5], dtype=np.uint8)
-    cloud.return_number = np.ones(2, dtype=np.uint8)
-    cloud.number_of_returns = np.ones(2, dtype=np.uint8)
+    cloud.z = [24.0, 28.0, 18.0]
+    cloud.classification = np.array([3, 5, 2], dtype=np.uint8)
+    cloud.return_number = np.ones(3, dtype=np.uint8)
+    cloud.number_of_returns = np.ones(3, dtype=np.uint8)
     cloud.write(path)
 
 
@@ -52,6 +52,8 @@ def test_point_cloud_pipeline_finds_nearby_vegetation_and_reports_corridor_metri
     assert corridor_summary.loc[0, "class_3_points"] == 1
     assert corridor_summary.loc[0, "z_min"] == pytest.approx(24.0)
     assert corridor_summary.loc[0, "z_max"] == pytest.approx(24.0)
+    assert corridor_summary.loc[0, "points_with_ground_reference"] == 1
+    assert corridor_summary.loc[0, "height_above_ground_mean"] == pytest.approx(6.0)
 
 
 def test_corridor_summary_includes_corridors_without_matches(tmp_path):
@@ -82,3 +84,8 @@ def test_corridor_summary_includes_corridors_without_matches(tmp_path):
 def test_point_cloud_pipeline_rejects_invalid_chunk_size(tmp_path):
     with pytest.raises(ValueError, match="chunk_size"):
         analyse_point_cloud("unused.geojson", "unused.las", tmp_path, chunk_size=0)
+
+
+def test_ground_search_distance_must_be_positive(tmp_path):
+    with pytest.raises(ValueError, match="ground_search_distance"):
+        analyse_point_cloud("unused.geojson", "unused.las", tmp_path, ground_search_distance=0)
