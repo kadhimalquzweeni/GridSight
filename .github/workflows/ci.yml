@@ -1,0 +1,60 @@
+name: GridSight CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python pipeline
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run Python tests
+        run: python -m pytest -v
+
+  dotnet:
+    name: .NET 8 and PostGIS
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: gridsight
+          POSTGRES_USER: gridsight
+          POSTGRES_PASSWORD: gridsight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gridsight -d gridsight"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      GRIDSIGHT_POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=gridsight;Username=gridsight;Password=gridsight
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore dotnet/GridSight.sln
+      - name: Build
+        run: dotnet build dotnet/GridSight.sln --configuration Release --no-restore
+      - name: Run tests (including PostGIS integration)
+        run: dotnet test dotnet/GridSight.sln --configuration Release --no-build --verbosity normal

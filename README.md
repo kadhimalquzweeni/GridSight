@@ -1,16 +1,14 @@
 # GridSight
 
-GridSight is a learning project exploring geospatial data processing for electricity-network corridors, with Python pipelines, C#/.NET tooling, spatial databases, testing and DevOps.
+GridSight is a learning project exploring geospatial data processing for electricity-network corridors, with Python pipelines, C#/.NET tooling, spatial databases, automated testing and DevOps.
 
 > **Safety:** This is an educational prototype using synthetic data. Its results are not engineering assessments and must never be used for real-world electrical safety or vegetation-clearance decisions.
 
-## Milestone 1: Python GeoJSON pipeline
+## Milestones 1–2: Python geospatial pipeline
 
 The vector pipeline reads corridor and vegetation GeoJSON, validates features and coordinate reference systems, projects the data into a local metric CRS, creates an illustrative buffer, identifies nearby observations, and exports GeoJSON and CSV reports.
 
-## Milestone 2: LiDAR point-cloud processing
-
-GridSight reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON with a CSV summary. LAZ compression is provided by lazrs.
+GridSight also reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON with a CSV summary.
 
 ## Milestone 3: .NET CLI and reusable library
 
@@ -18,41 +16,67 @@ The dotnet directory contains a .NET 8 solution. GridSight.Core validates job co
 
 ## Milestone 4: SQLite persistence
 
-The .NET library now includes a SQLite-backed analysis-run repository using Microsoft.Data.Sqlite.
+The .NET library includes a SQLite-backed analysis-run repository using Microsoft.Data.Sqlite. Each execution is recorded with input metadata, timestamps, status, exit code, output streams and generated artifact details. Run completion and artifact registration are transactional. The CLI can display recent runs. The local database is created at dotnet/data/gridsight.db and is excluded from Git.
 
-- Each CLI execution is recorded with input type, source paths, buffer distance, timestamps, status and exit code.
-- Standard output and error streams are retained with each run.
-- Generated GeoJSON and CSV reports are registered as output artifacts, including relative paths, file sizes and modification times.
-- Run completion and artifact registration are committed in a transaction.
-- The CLI can display recent runs from the database.
+## Milestone 5: PostgreSQL/PostGIS and DevOps
 
-The database is created automatically at dotnet/data/gridsight.db on first execution. It is local runtime data and should not be committed.
+GridSight supports both SQLite and PostgreSQL/PostGIS through the same analysis-run repository interface.
 
-### Run the .NET CLI
+PostgreSQL/PostGIS adds:
+- Persistent run and artifact tables equivalent to the SQLite implementation.
+- An `analysis_features` table storing GeoJSON geometries as SRID 4326 PostGIS geometry and feature properties as JSONB.
+- A GiST spatial index for geometry queries.
+- A spatial intersection query demonstrating PostGIS spatial operations.
+- Transactional feature import for each generated GeoJSON report.
 
-Open dotnet/GridSight.sln in Visual Studio and restore NuGet packages. Ensure the Python environment has the GridSight dependencies installed.
+### Start PostGIS with Docker Compose
 
-From the repository root:
+Copy `.env.example` to `.env` and adjust the local credentials if desired. Then run:
+
+```powershell
+docker compose up -d
+```
+
+Check the database container:
+
+```powershell
+docker compose ps
+```
+
+The compose file starts a persistent PostGIS 16 service with a named volume. It exposes port 5432 by default. The included credentials are for local development only; do not expose this database publicly.
+
+### Use PostgreSQL from GridSight
+
+Set `databaseProvider` to `PostgreSQL` in `dotnet/config/gridsight.json`. The connection string is read from the environment variable named by `postgresSqlConnectionStringEnvironmentVariable`, which defaults to `GRIDSIGHT_POSTGRES_CONNECTION_STRING`.
+
+PowerShell example:
+
+```powershell
+$env:GRIDSIGHT_POSTGRES_CONNECTION_STRING = "Host=localhost;Port=5432;Database=gridsight;Username=gridsight;Password=gridsight-local"
+```
+
+Then run the CLI as usual:
 
 ```powershell
 dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json
 ```
 
-Display recent runs:
-
-```powershell
-dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json --history
-```
-
-Show up to 25 recent runs:
+To display recent runs:
 
 ```powershell
 dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json --history --limit 25
 ```
 
-The sample configuration runs the GeoJSON workflow. To run LiDAR, set vegetationPath to null and pointCloudPath to sample-data/vegetation_sample.las. Change pythonExecutable to the full path of the virtual-environment interpreter if needed. The database location can be changed with databasePath in the JSON configuration.
+The CLI imports each generated GeoJSON report into PostGIS after a successful Python analysis. Spatial features can be queried through `PostgresAnalysisRunRepository.CountFeaturesIntersectingAsync`; SQLite remains the default provider and does not store spatial feature geometries.
 
-## Python setup (Windows PowerShell)
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to master, and supports manual dispatch. It:
+- Installs the Python package and runs pytest on Python 3.11 and 3.12.
+- Restores and builds the .NET 8 solution.
+- Starts a PostGIS service container and runs the .NET tests, including a spatial integration test.
+
+### Local setup (Windows PowerShell)
 
 ```powershell
 git pull
@@ -60,63 +84,50 @@ git pull
 python -m pip install -e ".[dev]"
 ```
 
-## Run the GeoJSON workflow directly
+Open `dotnet/GridSight.sln` in Visual Studio and restore NuGet packages.
+
+### Run Python workflows directly
+
+GeoJSON:
 
 ```powershell
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --vegetation sample-data/vegetation.geojson --output output --buffer-meters 25
 ```
 
-## Create a synthetic LAS point cloud
+Generate the synthetic LAS sample:
 
 ```powershell
 python scripts/create_sample_point_cloud.py
 ```
 
-This creates sample-data/vegetation_sample.las from synthetic points near the sample corridor. It contains no real survey data.
-
-## Run the LiDAR workflow directly
+LiDAR:
 
 ```powershell
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --buffer-meters 25
 ```
 
-Optional settings:
+### Tests
 
 ```powershell
-python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --buffer-meters 25 --vegetation-classes 3 4 5 --chunk-size 50000 --log-level DEBUG
-```
-
-## Outputs
-
-- output/nearby_vegetation.geojson — matching vector observations.
-- output/summary.csv — vector data-quality and CRS summary.
-- output/nearby_lidar_vegetation.geojson — matching classified LiDAR points.
-- output/point_cloud_summary.csv — point totals, class counts, CRS and buffer summary.
-
-All GeoJSON reports use EPSG:4326. All sample features are synthetic.
-
-## Tests
-
-Run Python tests with python -m pytest and .NET tests with:
-
-```powershell
+python -m pytest
 dotnet test dotnet/GridSight.sln
 ```
 
-Tests are included but have not been run as part of this milestone.
+To run the PostGIS integration test locally, start Docker Compose and set `GRIDSIGHT_POSTGRES_CONNECTION_STRING` before running `dotnet test`. Without that variable the integration test exits without attempting a database connection; CI always supplies it.
 
 ## Project layout
 
-- src/gridsight_pipeline/: Python package, vector pipeline, LiDAR processing and CLI
-- dotnet/src/GridSight.Core/: reusable .NET library, process runner and SQLite repository
-- dotnet/src/GridSight.Cli/: .NET command-line application
-- dotnet/tests/GridSight.Tests/: xUnit tests
-- dotnet/config/: sample job configuration
-- dotnet/data/: local SQLite database generated at runtime
-- tests/: Python automated tests
-- sample-data/: synthetic GeoJSON inputs and generated LAS sample
-- scripts/: synthetic sample-data generator
-- docs/: architecture notes
+- `src/gridsight_pipeline/`: Python vector and LiDAR processing
+- `dotnet/src/GridSight.Core/`: reusable .NET library, process runner and database repositories
+- `dotnet/src/GridSight.Cli/`: .NET command-line application
+- `dotnet/tests/GridSight.Tests/`: xUnit and PostGIS integration tests
+- `dotnet/config/`: sample job configuration
+- `dotnet/data/`: local SQLite database generated at runtime
+- `.github/workflows/`: GitHub Actions CI
+- `docker-compose.yml`: local PostGIS service
+- `sample-data/`: synthetic GeoJSON and generated LAS sample
+- `scripts/`: synthetic sample-data generator
+- `docs/`: architecture notes
 
 ## Roadmap
 
@@ -124,4 +135,5 @@ Tests are included but have not been run as part of this milestone.
 2. LAS/LAZ point-cloud ingestion and classification.
 3. .NET 8 CLI, reusable class library and configuration.
 4. SQLite persistence and analysis history.
-5. PostgreSQL/PostGIS, GitHub Actions, Docker and workflow orchestration.
+5. PostgreSQL/PostGIS, spatial feature storage, GitHub Actions and Docker development database.
+6. Advanced orchestration and point-cloud processing (for example PDAL, Open3D or workflow scheduling).

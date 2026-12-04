@@ -1,0 +1,204 @@
+using System.Globalization;
+using System.Text.Json;
+using Npgsql;
+namespace GridSight.Core;
+
+/// <summary>PostgreSQL/PostGIS implementation for run history and spatial output features.</summary>
+public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpatialAnalysisRepository, IAsyncDisposable
+{
+    private readonly NpgsqlDataSource _dataSource;
+    public PostgresAnalysisRunRepository(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new ArgumentException("A PostgreSQL connection string is required.", nameof(connectionString));
+        _dataSource = NpgsqlDataSource.Create(connectionString);
+    }
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE EXTENSION IF NOT EXISTS postgis;
+            CREATE TABLE IF NOT EXISTS analysis_runs (
+                id UUID PRIMARY KEY,
+                started_at_utc TIMESTAMPTZ NOT NULL,
+                completed_at_utc TIMESTAMPTZ NULL,
+                status TEXT NOT NULL,
+                input_type TEXT NOT NULL,
+                corridor_path TEXT NOT NULL,
+                input_path TEXT NOT NULL,
+                output_directory TEXT NOT NULL,
+                buffer_meters DOUBLE PRECISION NOT NULL,
+                exit_code INTEGER NULL,
+                standard_output TEXT NOT NULL DEFAULT '',
+                standard_error TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS analysis_artifacts (
+                id UUID PRIMARY KEY,
+                analysis_run_id UUID NOT NULL REFERENCES analysis_runs(id) ON DELETE CASCADE,
+                file_name TEXT NOT NULL,
+                relative_path TEXT NOT NULL,
+                size_bytes BIGINT NOT NULL,
+                last_modified_utc TIMESTAMPTZ NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_analysis_runs_started_at ON analysis_runs(started_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_analysis_artifacts_run ON analysis_artifacts(analysis_run_id);
+            CREATE TABLE IF NOT EXISTS analysis_features (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                analysis_run_id UUID NOT NULL REFERENCES analysis_runs(id) ON DELETE CASCADE,
+                artifact_file_name TEXT NOT NULL,
+                geometry geometry(Geometry, 4326) NOT NULL,
+                properties JSONB NOT NULL DEFAULT '{}'::jsonb
+            );
+            CREATE INDEX IF NOT EXISTS ix_analysis_features_geometry ON analysis_features USING GIST (geometry);
+            CREATE INDEX IF NOT EXISTS ix_analysis_features_run ON analysis_features(analysis_run_id);
+            """;
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task CreateRunAsync(AnalysisRun run, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO analysis_runs (id, started_at_utc, completed_at_utc, status, input_type,
+                corridor_path, input_path, output_directory, buffer_meters, exit_code, standard_output, standard_error)
+            VALUES (@id, @started, @completed, @status, @inputType, @corridor, @input, @output,
+                @buffer, @exitCode, @stdout, @stderr);
+            """;
+        command.Parameters.AddWithValue("id", run.Id);
+        command.Parameters.AddWithValue("started", run.StartedAtUtc);
+        command.Parameters.AddWithValue("completed", (object?)run.CompletedAtUtc ?? DBNull.Value);
+        command.Parameters.AddWithValue("status", run.Status);
+        command.Parameters.AddWithValue("inputType", run.InputType);
+        command.Parameters.AddWithValue("corridor", run.CorridorPath);
+        command.Parameters.AddWithValue("input", run.InputPath);
+        command.Parameters.AddWithValue("output", run.OutputDirectory);
+        command.Parameters.AddWithValue("buffer", run.BufferMeters);
+        command.Parameters.AddWithValue("exitCode", (object?)run.ExitCode ?? DBNull.Value);
+        command.Parameters.AddWithValue("stdout", run.StandardOutput);
+        command.Parameters.AddWithValue("stderr", run.StandardError);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task CompleteRunAsync(Guid runId, DateTimeOffset completedAtUtc, string status, int? exitCode,
+        string standardOutput, string standardError, IReadOnlyCollection<AnalysisArtifact> artifacts,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE analysis_runs SET completed_at_utc=@completed, status=@status, exit_code=@exitCode,
+                    standard_output=@stdout, standard_error=@stderr WHERE id=@id;
+                """;
+            update.Parameters.AddWithValue("completed", completedAtUtc);
+            update.Parameters.AddWithValue("status", status);
+            update.Parameters.AddWithValue("exitCode", (object?)exitCode ?? DBNull.Value);
+            update.Parameters.AddWithValue("stdout", standardOutput);
+            update.Parameters.AddWithValue("stderr", standardError);
+            update.Parameters.AddWithValue("id", runId);
+            if (await update.ExecuteNonQueryAsync(cancellationToken) != 1)
+                throw new InvalidOperationException($"Analysis run '{runId}' was not found.");
+        }
+        foreach (var artifact in artifacts)
+        {
+            await using var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT INTO analysis_artifacts (id, analysis_run_id, file_name, relative_path, size_bytes, last_modified_utc)
+                VALUES (@id, @runId, @name, @path, @size, @modified);
+                """;
+            insert.Parameters.AddWithValue("id", artifact.Id);
+            insert.Parameters.AddWithValue("runId", runId);
+            insert.Parameters.AddWithValue("name", artifact.FileName);
+            insert.Parameters.AddWithValue("path", artifact.RelativePath);
+            insert.Parameters.AddWithValue("size", artifact.SizeBytes);
+            insert.Parameters.AddWithValue("modified", artifact.LastModifiedUtc);
+            await insert.ExecuteNonQueryAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AnalysisRun>> GetRecentRunsAsync(int limit = 10, CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(limit), "Limit must be between 1 and 100.");
+        var runs = new List<AnalysisRun>();
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, started_at_utc, completed_at_utc, status, input_type, corridor_path, input_path,
+                output_directory, buffer_meters, exit_code, standard_output, standard_error
+            FROM analysis_runs ORDER BY started_at_utc DESC LIMIT @limit;
+            """;
+        command.Parameters.AddWithValue("limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            runs.Add(new AnalysisRun(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1),
+                reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6),
+                reader.GetString(7), reader.GetDouble(8), reader.IsDBNull(9) ? null : reader.GetInt32(9),
+                reader.GetString(10), reader.GetString(11)));
+        }
+        return runs;
+    }
+
+    public async Task StoreGeoJsonFeaturesAsync(Guid runId, string geoJsonPath, CancellationToken cancellationToken = default)
+    {
+        await using var document = JsonDocument.Parse(await File.ReadAllTextAsync(geoJsonPath, cancellationToken));
+        if (!document.RootElement.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"'{geoJsonPath}' is not a GeoJSON FeatureCollection.");
+
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var fileName = Path.GetFileName(geoJsonPath);
+        await using (var delete = connection.CreateCommand())
+        {
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM analysis_features WHERE analysis_run_id=@runId AND artifact_file_name=@fileName;";
+            delete.Parameters.AddWithValue("runId", runId);
+            delete.Parameters.AddWithValue("fileName", fileName);
+            await delete.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (var feature in features.EnumerateArray())
+        {
+            if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                continue;
+            var properties = feature.TryGetProperty("properties", out var propertyElement) &&
+                propertyElement.ValueKind == JsonValueKind.Object ? propertyElement.GetRawText() : "{}";
+            await using var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT INTO analysis_features (analysis_run_id, artifact_file_name, geometry, properties)
+                VALUES (@runId, @fileName, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326), @properties::jsonb);
+                """;
+            insert.Parameters.AddWithValue("runId", runId);
+            insert.Parameters.AddWithValue("fileName", fileName);
+            insert.Parameters.AddWithValue("geometry", geometry.GetRawText());
+            insert.Parameters.AddWithValue("properties", properties);
+            await insert.ExecuteNonQueryAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<long> CountFeaturesIntersectingAsync(string geometryGeoJson, CancellationToken cancellationToken = default)
+    {
+        using var document = JsonDocument.Parse(geometryGeoJson);
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM analysis_features
+            WHERE ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326));
+            """;
+        command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
+}

@@ -20,3 +20,6 @@ obj/
 dotnet/data/*.db
 dotnet/data/*.db-shm
 dotnet/data/*.db-wal
+
+# Local environment and secrets
+.env

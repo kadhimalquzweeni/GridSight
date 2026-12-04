@@ -20,15 +20,30 @@ if (limitIndex >= 0 && (limitIndex + 1 >= args.Length ||
     Console.Error.WriteLine("--limit must be a number between 1 and 100.");
     return 2;
 }
-SqliteAnalysisRunRepository? repository = null;
+IAnalysisRunRepository? repository = null;
 Guid? runId = null;
 string standardOutput = string.Empty;
 string standardError = string.Empty;
 try
 {
     var configuration = GridSightConfiguration.Load(configurationPath);
-    var databasePath = configuration.ResolveDatabasePath(configurationPath);
-    repository = new SqliteAnalysisRunRepository(databasePath);
+    var databaseProvider = configuration.DatabaseProvider.Trim();
+    string databaseDescription;
+    if (databaseProvider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
+    {
+        databaseDescription = configuration.ResolveDatabasePath(configurationPath);
+        repository = new SqliteAnalysisRunRepository(databaseDescription);
+    }
+    else if (databaseProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase) ||
+             databaseProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
+    {
+        databaseDescription = $"PostgreSQL (environment variable: {configuration.PostgreSqlConnectionStringEnvironmentVariable})";
+        repository = new PostgresAnalysisRunRepository(configuration.GetPostgreSqlConnectionString());
+    }
+    else
+    {
+        throw new InvalidOperationException($"Unsupported databaseProvider '{configuration.DatabaseProvider}'. Use SQLite or PostgreSQL.");
+    }
     await repository.InitializeAsync();
     if (showHistory)
     {
@@ -57,13 +72,21 @@ try
     var runner = new PythonPipelineRunner(workingDirectory);
     Console.WriteLine("Starting GridSight Python pipeline...");
     Console.WriteLine($"Python working directory: {workingDirectory}");
-    Console.WriteLine($"SQLite database: {databasePath}");
+    Console.WriteLine($"Database: {databaseDescription}");
     var result = await runner.RunAsync(configuration.Job);
     standardOutput = result.StandardOutput;
     standardError = result.StandardError;
     if (!string.IsNullOrWhiteSpace(standardOutput)) Console.Write(standardOutput);
     if (!string.IsNullOrWhiteSpace(standardError)) Console.Error.Write(standardError);
     var artifacts = DiscoverArtifacts(configuration.Job, inputType, runId.Value, workingDirectory);
+    if (result.ExitCode == 0 && repository is ISpatialAnalysisRepository spatialRepository)
+    {
+        var outputDirectory = Path.IsPathRooted(configuration.Job.OutputDirectory)
+            ? configuration.Job.OutputDirectory
+            : Path.GetFullPath(Path.Combine(workingDirectory, configuration.Job.OutputDirectory));
+        foreach (var artifact in artifacts.Where(item => item.FileName.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)))
+            await spatialRepository.StoreGeoJsonFeaturesAsync(runId.Value, Path.Combine(outputDirectory, artifact.RelativePath));
+    }
     var status = result.ExitCode == 0 ? "Succeeded" : "Failed";
     await repository.CompleteRunAsync(runId.Value, DateTimeOffset.UtcNow, status, result.ExitCode,
         standardOutput, standardError, artifacts);
@@ -100,5 +123,5 @@ static void PrintUsage()
 {
     Console.WriteLine("GridSight command-line runner");
     Console.WriteLine("Usage: GridSight.Cli --config <path-to-json> [--history] [--limit <1-100>]");
-    Console.WriteLine("Use --history to display previous analysis runs stored in SQLite.");
+    Console.WriteLine("Database provider is configured in gridsight.json (SQLite or PostgreSQL).");
 }

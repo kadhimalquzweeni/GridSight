@@ -1,78 +1,74 @@
 # GridSight architecture
 
-## Python vector workflow
+## Python geospatial processing
 
-- cli.py parses command-line arguments, configures logging and dispatches the requested workflow.
-- pipeline.py loads and validates vector inputs, filters unusable geometries, selects a local metric CRS, creates corridor buffers, performs a spatial join and exports results.
-- Data-quality counts are included in the vector summary.
-- GeoJSON output is written in EPSG:4326; metric operations use a projected CRS.
+The Python package handles vector and LiDAR analysis. GeoJSON inputs are validated, transformed into a local metric CRS and spatially joined against illustrative corridor buffers. LAS/LAZ points are read in chunks, classified using ASPRS vegetation classes and transformed to the same projected CRS. Result GeoJSON files are exported in EPSG:4326.
 
-## Python LiDAR workflow
+## .NET orchestration
 
-- point_cloud.py reads LAS/LAZ through laspy's chunk iterator.
-- The LAS/LAZ header must include a CRS.
-- ASPRS vegetation classes 3, 4 and 5 are selected by default.
-- PyProj transforms selected point coordinates into the corridor's local UTM CRS.
-- GeoPandas spatial joins identify points intersecting illustrative corridor buffers.
-- Only matching points are retained for the output GeoJSON.
-- A CSV report records total points, class counts, invalid coordinates, selected classes, buffer distance and coordinate systems.
+The .NET 8 solution contains a reusable core library, CLI and xUnit test project. The CLI loads JSON configuration, validates job options, starts the Python module with separately supplied process arguments, captures output streams and records run history. Python remains the geospatial engine; .NET owns orchestration and persistence.
 
-## .NET orchestration layer
+## Persistence abstraction
 
-The .NET solution lives under dotnet/ and targets .NET 8.
+IAnalysisRunRepository defines initialization, run creation, run completion and recent-history retrieval.
 
-- GridSight.Core contains job options, JSON configuration, process orchestration, persistence contracts and the SQLite repository.
-- GridSight.Cli loads configuration, validates jobs, invokes the Python module and records execution history.
-- GridSight.Tests covers configuration validation and SQLite persistence.
-- Python remains responsible for geospatial operations; .NET owns job configuration, process lifecycle and persistence.
+- SqliteAnalysisRunRepository persists run metadata and artifact references in a local SQLite database.
+- PostgresAnalysisRunRepository implements the same contract using Npgsql and PostgreSQL.
 
-The process runner uses ProcessStartInfo.ArgumentList so paths and values are passed as separate arguments. Standard output and standard error are captured independently. A cancellation request kills the child process tree.
+The CLI selects the implementation using the JSON configuration's databaseProvider property. SQLite is the default. PostgreSQL credentials are read from an environment variable rather than stored in source-controlled configuration.
 
-## SQLite persistence
+## PostgreSQL/PostGIS schema
 
-The first database implementation uses SQLite through Microsoft.Data.Sqlite.
+PostgreSQL initialization enables the PostGIS extension and creates:
 
-- The database path is configurable and resolved relative to the JSON configuration file unless absolute.
-- Schema version 1 contains analysis_runs and analysis_artifacts.
-- A run is created with status Running before the Python process starts.
-- Completion updates the run and registers discovered output files in one transaction.
-- Each artifact records its filename, path relative to the output directory, byte size and last-modified timestamp.
-- GetRecentRunsAsync provides a bounded, newest-first history query.
-- Foreign keys link artifacts to their run and an index supports recent-run queries.
+- analysis_runs: run metadata, status, timing, process exit code and captured output.
+- analysis_artifacts: generated report names, relative paths, sizes and modification times.
+- analysis_features: imported GeoJSON feature geometries, their source report name and JSONB properties.
 
-The repository interface separates persistence operations from the CLI and allows a future PostgreSQL/PostGIS implementation without changing the job orchestration contract. Spatial geometries are not stored in SQLite yet; this milestone persists run metadata and output-artifact references.
+The feature geometry column uses SRID 4326 and a GiST index. Feature import uses ST_GeomFromGeoJSON and ST_SetSRID. CountFeaturesIntersectingAsync demonstrates a parameterized ST_Intersects query. Each feature import runs in a transaction.
 
-## Input expectations
+SQLite remains useful for lightweight local runs but stores metadata and artifact references only; spatial feature storage and querying are available through PostGIS.
 
-| Dataset | Accepted content | Required metadata |
-| --- | --- | --- |
-| Corridor | LineString, MultiLineString | Defined CRS |
-| Vegetation vector | Point, MultiPoint | Defined CRS |
-| LiDAR point cloud | LAS or LAZ points | CRS in LAS header |
+## Docker development database
+
+docker-compose.yml provisions a PostGIS 16 database with a named persistent volume and health check. The .env.example file documents local settings. The .env file is ignored by Git. The application can run locally in Visual Studio or PowerShell while using the containerized database.
+
+## Continuous integration
+
+GitHub Actions runs two independent jobs:
+
+- Python: Python 3.11 and 3.12 install the package and run pytest.
+- .NET: .NET 8 restore/build/test runs against a PostGIS service container, exercising the spatial integration path.
 
 ## Data flow
 
 ```text
-                         +-> Vegetation GeoJSON -> Validate --+
-Corridor GeoJSON -> Buffer                                 +-> Spatial join -> Reports
-                         +-> LAS/LAZ -> Classify -> Reproject+
-                                                               ^
-                                                               |
-                                                   .NET CLI -> Python pipeline
-                                                               |
-                                                               v
-                                                   SQLite run + artifact history
+Corridor + vegetation GeoJSON / LAS-LAZ
+                  |
+                  v
+         Python geospatial pipeline
+                  |
+                  v
+       GeoJSON + CSV analysis reports
+                  |
+                  v
+           .NET CLI orchestration
+                  |
+           +------+------+
+           |             |
+           v             v
+        SQLite       PostgreSQL
+     run history    run history
+     + artifacts    + artifacts
+                     + PostGIS features
+                     + GiST spatial index
 ```
-
-## Synthetic sample
-
-scripts/create_sample_point_cloud.py generates a small LAS 1.2 file containing synthetic points in EPSG:32630. It includes low, medium and high vegetation classes, a distant vegetation point and a ground-class point.
 
 ## Constraints
 
 - Sample data is synthetic.
 - Buffer distances are illustrative, not electrical clearance rules.
-- A point-cloud CRS is required; coordinates are transformed rather than assumed.
-- The analysis uses a local projected CRS with metre units.
-- GeoJSON reports are exported in WGS 84 (EPSG:4326).
+- LAS/LAZ CRS metadata is required.
+- Metric operations use a local projected CRS; output GeoJSON and stored geometries use EPSG:4326.
 - Chunking reduces source point-cloud memory use, but matching points are retained until the output is written.
+- PostGIS stores the generated output features, not the original full-resolution LiDAR point cloud.

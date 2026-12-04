@@ -1,0 +1,21 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    container_name: gridsight-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gridsight}
+      POSTGRES_USER: ${POSTGRES_USER:-gridsight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gridsight-local}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - gridsight-postgis-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gridsight} -d ${POSTGRES_DB:-gridsight}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gridsight-postgis-data:
