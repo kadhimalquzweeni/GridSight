@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--vegetation-classes", type=int, nargs="+", default=[3, 4, 5],
         help="LAS vegetation classification codes (default: 3 4 5)"
     )
+    parser.add_argument("--ground-class", type=int, default=2, help="LAS ground classification code (default: 2)")
+    parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum distance to a ground reference in metres (default: 10)")
     parser.add_argument(
         "--chunk-size", type=int, default=100_000,
         help="Number of LAS/LAZ points to read per chunk (default: 100000)"
@@ -50,7 +52,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             geojson_path, csv_path, match_count = analyse_point_cloud(
                 args.corridor, args.point_cloud, args.output, args.buffer_meters,
-                args.vegetation_classes, args.chunk_size
+                args.vegetation_classes, args.chunk_size,
+                args.ground_class, args.ground_search_distance
             )
     except Exception as exc:
         logging.error("Processing failed: %s", exc)
