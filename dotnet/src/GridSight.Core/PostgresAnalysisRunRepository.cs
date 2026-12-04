@@ -90,7 +90,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (var update = connection.CreateCommand())
         {
-            update.Transaction = transaction;
+            update.Transaction = (NpgsqlTransaction)transaction;
             update.CommandText = """
                 UPDATE analysis_runs SET completed_at_utc=@completed, status=@status, exit_code=@exitCode,
                     standard_output=@stdout, standard_error=@stderr WHERE id=@id;
@@ -107,7 +107,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         foreach (var artifact in artifacts)
         {
             await using var insert = connection.CreateCommand();
-            insert.Transaction = transaction;
+            insert.Transaction = (NpgsqlTransaction)transaction;
             insert.CommandText = """
                 INSERT INTO analysis_artifacts (id, analysis_run_id, file_name, relative_path, size_bytes, last_modified_utc)
                 VALUES (@id, @runId, @name, @path, @size, @modified);
@@ -158,7 +158,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         var fileName = Path.GetFileName(geoJsonPath);
         await using (var delete = connection.CreateCommand())
         {
-            delete.Transaction = transaction;
+            delete.Transaction = (NpgsqlTransaction)transaction;
             delete.CommandText = "DELETE FROM analysis_features WHERE analysis_run_id=@runId AND artifact_file_name=@fileName;";
             delete.Parameters.AddWithValue("runId", runId);
             delete.Parameters.AddWithValue("fileName", fileName);
@@ -172,7 +172,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
             var properties = feature.TryGetProperty("properties", out var propertyElement) &&
                 propertyElement.ValueKind == JsonValueKind.Object ? propertyElement.GetRawText() : "{}";
             await using var insert = connection.CreateCommand();
-            insert.Transaction = transaction;
+            insert.Transaction = (NpgsqlTransaction)transaction;
             insert.CommandText = """
                 INSERT INTO analysis_features (analysis_run_id, artifact_file_name, geometry, properties)
                 VALUES (@runId, @fileName, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326), CAST(@properties AS jsonb));
