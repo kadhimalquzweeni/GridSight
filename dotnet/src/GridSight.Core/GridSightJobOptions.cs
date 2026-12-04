@@ -1,0 +1,32 @@
+namespace GridSight.Core;
+
+public sealed class GridSightJobOptions
+{
+    public string CorridorPath { get; init; } = string.Empty;
+    public string? VegetationPath { get; init; }
+    public string? PointCloudPath { get; init; }
+    public string OutputDirectory { get; init; } = "output";
+    public double BufferMeters { get; init; } = 25;
+    public List<int> VegetationClasses { get; init; } = [3, 4, 5];
+    public int ChunkSize { get; init; } = 100_000;
+    public string LogLevel { get; init; } = "INFO";
+    public string PythonExecutable { get; init; } = "python";
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(CorridorPath)) errors.Add("A corridor GeoJSON path is required.");
+        var hasVegetation = !string.IsNullOrWhiteSpace(VegetationPath);
+        var hasPointCloud = !string.IsNullOrWhiteSpace(PointCloudPath);
+        if (hasVegetation == hasPointCloud) errors.Add("Specify exactly one of VegetationPath or PointCloudPath.");
+        if (string.IsNullOrWhiteSpace(OutputDirectory)) errors.Add("An output directory is required.");
+        if (!double.IsFinite(BufferMeters) || BufferMeters <= 0) errors.Add("BufferMeters must be a finite number greater than zero.");
+        if (ChunkSize <= 0) errors.Add("ChunkSize must be greater than zero.");
+        if (VegetationClasses.Count == 0 || VegetationClasses.Any(value => value is < 0 or > 255) || VegetationClasses.Distinct().Count() != VegetationClasses.Count)
+            errors.Add("VegetationClasses must contain unique classification codes from 0 to 255.");
+        if (!new[] { "DEBUG", "INFO", "WARNING", "ERROR" }.Contains(LogLevel, StringComparer.OrdinalIgnoreCase))
+            errors.Add("LogLevel must be DEBUG, INFO, WARNING or ERROR.");
+        if (string.IsNullOrWhiteSpace(PythonExecutable)) errors.Add("PythonExecutable cannot be empty.");
+        return errors;
+    }
+}

@@ -10,21 +10,31 @@ The vector pipeline reads corridor and vegetation GeoJSON, validates features an
 
 ## Milestone 2: LiDAR point-cloud processing
 
-GridSight can also read LAS and LAZ point clouds using laspy. The point-cloud workflow:
+GridSight reads LAS and LAZ point clouds using laspy. It requires a CRS in the LAS/LAZ header, reads points in configurable chunks, selects ASPRS vegetation classes 3, 4 and 5 by default, transforms selected points into the corridor's projected CRS, and exports nearby points as EPSG:4326 GeoJSON with a CSV summary. LAZ compression is provided by lazrs.
 
-- Requires a coordinate reference system in the LAS/LAZ header.
-- Reads points in configurable chunks instead of loading the entire file into memory.
-- Uses ASPRS classes 3, 4 and 5 (low, medium and high vegetation) by default.
-- Transforms classified vegetation points into the corridor's local projected CRS.
-- Identifies points intersecting the illustrative corridor buffer.
-- Exports matching points to GeoJSON in EPSG:4326.
-- Reports point totals, classification counts, invalid coordinates, CRS and matching counts in CSV.
+## Milestone 3: .NET CLI and reusable library
 
-LAZ compression support is provided by the lazrs backend included in the project dependencies.
+The dotnet directory contains a .NET 8 solution:
 
-## Setup (Windows PowerShell)
+- **GridSight.Core** validates job configuration and provides a reusable process runner.
+- **GridSight.Cli** loads JSON configuration, starts the Python pipeline, forwards its output and returns its exit code.
+- **GridSight.Tests** contains xUnit tests for configuration validation.
 
-Pull the latest project changes, activate the virtual environment and install updated dependencies:
+The .NET layer orchestrates the Python geospatial engine rather than duplicating GIS logic. Process arguments are passed individually (not through a shell command string), and cancellation terminates the child process tree.
+
+### Run the .NET CLI
+
+Open dotnet/GridSight.sln in Visual Studio, restore NuGet packages and build the solution. Ensure the Python environment has the GridSight dependencies installed.
+
+From the repository root:
+
+```powershell
+dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json
+```
+
+The sample configuration runs the GeoJSON workflow. To run LiDAR, set vegetationPath to null and pointCloudPath to sample-data/vegetation_sample.las. Change pythonExecutable to the full path of the virtual-environment interpreter if needed.
+
+## Python setup (Windows PowerShell)
 
 ```powershell
 git pull
@@ -32,7 +42,7 @@ git pull
 python -m pip install -e ".[dev]"
 ```
 
-## Run the GeoJSON workflow
+## Run the GeoJSON workflow directly
 
 ```powershell
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --vegetation sample-data/vegetation.geojson --output output --buffer-meters 25
@@ -46,7 +56,7 @@ python scripts/create_sample_point_cloud.py
 
 This creates sample-data/vegetation_sample.las from synthetic points near the sample corridor. It contains no real survey data.
 
-## Run the LiDAR workflow
+## Run the LiDAR workflow directly
 
 ```powershell
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/vegetation_sample.las --output output --buffer-meters 25
@@ -65,18 +75,26 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 - output/nearby_lidar_vegetation.geojson — matching classified LiDAR points.
 - output/point_cloud_summary.csv — point totals, class counts, CRS and buffer summary.
 
-All GeoJSON reports use EPSG:4326. All sample features are synthetic and do not represent real infrastructure.
+All GeoJSON reports use EPSG:4326. All sample features are synthetic.
 
 ## Tests
 
+Run Python tests with python -m pytest and .NET tests with:
+
 ```powershell
-python -m pytest
+dotnet test dotnet/GridSight.sln
 ```
+
+Tests are included but have not been run as part of this milestone.
 
 ## Project layout
 
 - src/gridsight_pipeline/: Python package, vector pipeline, LiDAR processing and CLI
-- tests/: automated tests
+- dotnet/src/GridSight.Core/: reusable .NET library
+- dotnet/src/GridSight.Cli/: .NET command-line application
+- dotnet/tests/GridSight.Tests/: xUnit tests
+- dotnet/config/: sample job configuration
+- tests/: Python automated tests
 - sample-data/: synthetic GeoJSON inputs and generated LAS sample
 - scripts/: synthetic sample-data generator
 - docs/: architecture notes
@@ -85,6 +103,6 @@ python -m pytest
 
 1. Python GeoJSON pipeline, validation, logging and tests.
 2. LAS/LAZ point-cloud ingestion and classification.
-3. .NET 8+ CLI and reusable class library.
+3. .NET 8 CLI, reusable class library and configuration.
 4. SQLite, then PostgreSQL/PostGIS.
 5. GitHub Actions, Docker and workflow orchestration.

@@ -1,0 +1,14 @@
+{
+  "pythonWorkingDirectory": "../..",
+  "job": {
+    "corridorPath": "sample-data/corridor.geojson",
+    "vegetationPath": "sample-data/vegetation.geojson",
+    "pointCloudPath": null,
+    "outputDirectory": "output",
+    "bufferMeters": 25,
+    "vegetationClasses": [3, 4, 5],
+    "chunkSize": 100000,
+    "logLevel": "INFO",
+    "pythonExecutable": "python"
+  }
+}
