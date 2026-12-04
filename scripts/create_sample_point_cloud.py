@@ -4,7 +4,7 @@ from pathlib import Path
 
 import laspy
 import numpy as np
-from pyproj import Transformer
+from pyproj import CRS, Transformer
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "sample-data" / "vegetation_sample.las"
@@ -23,7 +23,7 @@ latitude = np.array([item[1] for item in locations])
 easting, northing = to_utm.transform(longitude, latitude)
 
 header = laspy.LasHeader(point_format=3, version="1.2")
-header.add_crs("EPSG:32630")
+header.add_crs(CRS.from_epsg(32630))
 header.scales = np.array([0.001, 0.001, 0.001])
 header.offsets = np.array([float(easting.min()), float(northing.min()), 0.0])
 
