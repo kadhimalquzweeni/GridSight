@@ -1,0 +1,58 @@
+<UserControl x:Class="GridSight.Desktop.Views.AnalysisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="0.85*"/></Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="22" Margin="0,0,14,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="ANALYSIS INPUTS" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="Choose the corridor and one vegetation data source." Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,5,0,18"/>
+                                <TextBlock Text="Corridor boundary (GeoJSON)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <DockPanel Margin="0,0,0,16">
+                                    <Button Content="Browse…" x:Name="BrowseCorridorButton" DockPanel.Dock="Right"/>
+                                    <TextBox x:Name="CorridorPathBox" Text="sample-data/corridor.geojson"/>
+                                </DockPanel>
+                                <TextBlock Text="Analysis input type" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <ComboBox x:Name="InputTypeCombo" SelectedIndex="0" Margin="0,0,0,16">
+                                    <ComboBoxItem Content="Vector vegetation (GeoJSON)"/>
+                                    <ComboBoxItem Content="LiDAR point cloud (LAS / LAZ)"/>
+                                </ComboBox>
+                                <TextBlock x:Name="VegetationLabel" Text="Vegetation dataset (GeoJSON)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                <DockPanel Margin="0,0,0,18">
+                                    <Button Content="Browse…" x:Name="BrowseInputButton" DockPanel.Dock="Right"/>
+                                    <TextBox x:Name="InputPathBox" Text="sample-data/vegetation.geojson"/>
+                                </DockPanel>
+                                <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,17"/>
+                                <TextBlock Text="PROCESSING PARAMETERS" FontSize="11" FontWeight="Bold" Margin="0,0,0,14"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,9,0">
+                                        <TextBlock Text="Buffer distance (metres)" FontSize="12" Margin="0,0,0,7"/>
+                                        <TextBox x:Name="BufferMetersBox" Text="25"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                                        <TextBlock Text="Output directory" FontSize="12" Margin="0,0,0,7"/>
+                                        <TextBox x:Name="OutputDirectoryBox" Text="output"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="The Python pipeline validates and projects input data before running the spatial analysis. LiDAR height estimates retain source Z units." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,15,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                                    <Button x:Name="RunButton" Content="▶  Run analysis" Style="{StaticResource PrimaryButton}"/>
+                                    <Button x:Name="CancelButton" Content="Cancel run" IsEnabled="False"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                    <Border Grid.Column="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="PROCESSING CONSOLE" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock x:Name="RunStatusText" Text="Ready to analyse" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,5,0,12"/>
+                                <ProgressBar x:Name="RunProgressBar" Height="4" IsIndeterminate="False" Visibility="Collapsed" Background="#263744" Foreground="{StaticResource AccentBrush}" BorderThickness="0"/>
+                            </StackPanel>
+                            <TextBox x:Name="ConsoleOutputBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Background="#0D151B" BorderBrush="#2B3B47" Padding="12" Margin="0,14,0,14"/>
+                            <TextBlock Grid.Row="2" Text="Run logs are captured with the analysis record in the configured database." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
+                        </Grid>
+                    </Border>
+                </UserControl>
