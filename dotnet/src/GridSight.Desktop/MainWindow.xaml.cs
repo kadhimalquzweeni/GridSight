@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         TerminalView.CopyTerminalOutputButton.Click += CopyTerminalOutput_Click;
         TerminalView.ClearTerminalOutputButton.Click += ClearTerminalOutput_Click;
         TerminalView.StopTerminalButton.Click += StopTerminal_Click;
-        TerminalView.RunTerminalCommandButton.Click += RunTerminalCommand_Click;
+        TerminalView.TerminalRunButton.Click += RunTerminalCommand_Click;
         TerminalView.TerminalCommandBox.KeyDown += TerminalCommandBox_KeyDown;
         HistoryView.RefreshHistoryButton.Click += RefreshHistory_Click;
     }
