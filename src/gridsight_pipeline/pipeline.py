@@ -146,16 +146,14 @@ def analyse_corridor(
         predicate="intersects",
     ).drop(columns=["index_right"], errors="ignore")
 
-    matches = matches.rename(
-        columns={
-            feature_id_column: _unique_column_name(
-                vegetation_metric, "matched_corridor_feature_id"
-            ),
-            corridor_id_column: _unique_column_name(
-                vegetation_metric, "matched_corridor_id"
-            ),
-        }
-    )
+    rename_columns = {
+        feature_id_column: _unique_column_name(vegetation_metric, "matched_corridor_feature_id"),
+        corridor_id_column: _unique_column_name(vegetation_metric, "matched_corridor_id"),
+    }
+    matches = matches.rename(columns=rename_columns)
+    matched_feature_column = rename_columns[feature_id_column]
+    from gridsight_pipeline.spatial_analysis import add_corridor_proximity_metrics
+    matches = add_corridor_proximity_metrics(matches, corridor_metric, matched_feature_column)
 
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -201,6 +199,11 @@ def analyse_corridor(
         "source_crs": str(source_crs),
         "analysis_crs": str(metric_crs),
         "output_crs": "EPSG:4326",
+        "nearest_corridor_distance_metres": float(matches["distance_to_corridor_metres"].min()) if not matches.empty else None,
+        "mean_corridor_distance_metres": float(matches["distance_to_corridor_metres"].mean()) if not matches.empty else None,
+        "observations_0_to_5m": int((matches["distance_band"] == "0-5 m").sum()),
+        "observations_5_to_10m": int((matches["distance_band"] == "5-10 m").sum()),
+        "observations_10_to_25m": int((matches["distance_band"] == "10-25 m").sum()),
     }
     pd.DataFrame([summary]).to_csv(csv_path, index=False)
 

@@ -53,7 +53,8 @@ def test_point_cloud_pipeline_finds_nearby_vegetation_and_reports_corridor_metri
     assert corridor_summary.loc[0, "z_min"] == pytest.approx(24.0)
     assert corridor_summary.loc[0, "z_max"] == pytest.approx(24.0)
     assert corridor_summary.loc[0, "points_with_ground_reference"] == 1
-    assert corridor_summary.loc[0, "height_above_ground_source_unitsean_source_units"] == pytest.approx(6.0)
+    assert corridor_summary.loc[0, "height_above_ground_mean_source_units"] == pytest.approx(6.0)
+    assert corridor_summary.loc[0, "points_0_to_5m"] + corridor_summary.loc[0, "points_5_to_10m"] + corridor_summary.loc[0, "points_10_to_25m"] == 1
 
 
 def test_corridor_summary_includes_corridors_without_matches(tmp_path):
