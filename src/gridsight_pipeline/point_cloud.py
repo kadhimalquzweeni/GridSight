@@ -60,6 +60,7 @@ def _build_corridor_summary(
             "points_0_to_5m": 0,
             "points_5_to_10m": 0,
             "points_10_to_25m": 0,
+            "points_25_plus_m": 0,
             "height_above_ground_min_source_units": None,
             "height_above_ground_mean_source_units": None,
             "height_above_ground_median_source_units": None,
@@ -79,6 +80,7 @@ def _build_corridor_summary(
             row["points_0_to_5m"] = int((corridor_matches["distance_band"] == "0-5 m").sum())
             row["points_5_to_10m"] = int((corridor_matches["distance_band"] == "5-10 m").sum())
             row["points_10_to_25m"] = int((corridor_matches["distance_band"] == "10-25 m").sum())
+            row["points_25_plus_m"] = int((corridor_matches["distance_band"] == "25+ m").sum())
             referenced = corridor_matches.dropna(subset=["height_above_ground_source_units"])
             row["points_with_ground_reference"] = len(referenced)
             row["ground_reference_missing_points"] = count - len(referenced)
@@ -341,6 +343,7 @@ def analyse_point_cloud(
         "points_0_to_5m": int((matches["distance_band"] == "0-5 m").sum()),
         "points_5_to_10m": int((matches["distance_band"] == "5-10 m").sum()),
         "points_10_to_25m": int((matches["distance_band"] == "10-25 m").sum()),
+        "points_25_plus_m": int((matches["distance_band"] == "25+ m").sum()),
     }
     for vegetation_class in classes:
         summary[f"class_{vegetation_class}_points"] = class_counts[vegetation_class]
