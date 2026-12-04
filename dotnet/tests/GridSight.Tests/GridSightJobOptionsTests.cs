@@ -1,4 +1,5 @@
 using GridSight.Core;
+using Xunit;
 
 namespace GridSight.Tests;
 
