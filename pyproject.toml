@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gridsight-pipeline"
-version = "0.1.0"
-description = "Educational geospatial corridor analysis pipeline"
+version = "0.2.0"
+description = "Educational geospatial corridor and LiDAR point-cloud analysis pipeline"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "geopandas>=0.14",
+    "laspy[lazrs]>=2.5",
+    "numpy>=1.26",
     "pandas>=2.0",
+    "pyproj>=3.6",
     "shapely>=2.0",
 ]
 
