@@ -1,6 +1,6 @@
 # GridSight
 
-GridSight is a learning project exploring geospatial data processing for electricity-network corridors, with Python pipelines, C#/.NET tooling, spatial databases, automated testing and DevOps.
+GridSight is a Windows desktop GIS application for exploring geospatial data processing for electricity-network corridors, backed by Python pipelines, C#/.NET services, spatial databases, automated testing and DevOps. **GridSight.Desktop is the primary application**; the CLI remains available for automation and command-line workflows.
 
 > **Safety:** This is an educational prototype using synthetic data. Its results are not engineering assessments and must never be used for real-world electrical safety or vegetation-clearance decisions.
 
@@ -166,7 +166,7 @@ git pull
 python -m pip install -e ".[dev]"
 ```
 
-Open `GridSight.sln` in Visual Studio and restore NuGet packages.
+Open **`GridSight.slnx`** in Visual Studio and restore NuGet packages. GridSight.Desktop is configured as the default startup project, so pressing F5 launches the desktop application. The traditional `GridSight.sln` is retained for compatibility and CI.
 
 ### Run Python workflows directly
 
@@ -213,7 +213,7 @@ GridSight/
 ├── GridSight.Cli/           # .NET command-line entry point
 ├── GridSight.Core/          # Reusable .NET services and persistence
 ├── GridSight.Tests/         # xUnit and PostGIS integration tests
-├── GridSight.sln            # Open this solution in Visual Studio
+├── GridSight.slnx           # Primary Visual Studio solution (Desktop starts by default)\n├── GridSight.sln            # Traditional solution retained for compatibility
 ├── src/gridsight_pipeline/  # Python geospatial engine
 ├── tests/                   # Python tests
 ├── config/                  # Shared application configuration
@@ -252,7 +252,7 @@ The desktop app is a presentation and orchestration layer. It reuses GridSight.C
 
 ### Launch the desktop application
 
-Open `GridSight.sln` in Visual Studio, restore NuGet packages, then set **GridSight.Desktop** as the startup project. Alternatively, from the repository root:
+Open `GridSight.slnx` in Visual Studio and restore NuGet packages. **GridSight.Desktop is the default startup project**, so press F5 to launch the main application. The traditional `GridSight.sln` remains available for compatibility. Alternatively, from the repository root:
 
 ```powershell
 dotnet run --project GridSight.Desktop
