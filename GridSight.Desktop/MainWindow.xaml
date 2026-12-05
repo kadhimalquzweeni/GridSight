@@ -29,6 +29,10 @@
                     <Border Height="1" Background="#2B3B47" Margin="0,0,0,14"/>
                     <TextBlock Text="WORKSPACE STATUS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
                     <TextBlock x:Name="DatabaseStatusText" Text="Checking database…" FontSize="12" Margin="0,7,0,3"/>
+                    <Button x:Name="ConfigurePostgresButton" Content="Set PostgreSQL connection"
+                            Style="{StaticResource NavButton}" FontSize="11" MinHeight="32"
+                            Padding="8,6" Margin="0,5,0,3"
+                            Click="ConfigurePostgres_Click"/>
                     <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
                 </StackPanel>
                 <StackPanel Margin="12,0">
