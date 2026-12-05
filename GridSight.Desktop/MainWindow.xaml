@@ -30,7 +30,6 @@
                     <TextBlock Text="WORKSPACE STATUS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
                     <TextBlock x:Name="DatabaseStatusText" Text="Checking database…" FontSize="12" Margin="0,7,0,3"/>
                     <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock Text="EDUCATIONAL PROTOTYPE" FontSize="9" Foreground="#D7A96B" Margin="0,18,0,0" FontWeight="Bold"/>
                 </StackPanel>
                 <StackPanel Margin="12,0">
                     <TextBlock Text="WORKSPACE" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
@@ -50,7 +49,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid Grid.Row="0" Margin="0,0,0,22">
                 <StackPanel>
@@ -71,12 +69,6 @@
                 <views:HistoryView x:Name="HistoryView" Visibility="Collapsed"/>
             </Grid>
 
-            <Border Grid.Row="2" BorderBrush="#2B3B47" BorderThickness="0,1,0,0" Padding="0,11,0,0" Margin="0,14,0,0">
-                <DockPanel>
-                    <TextBlock Text="GridSight desktop  •  Python geospatial engine  •  .NET 8 orchestration" FontSize="10" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock Text="ILLUSTRATIVE RESULTS ONLY — NOT FOR ENGINEERING CLEARANCE DECISIONS" DockPanel.Dock="Right" FontSize="9" Foreground="#D7A96B" FontWeight="SemiBold"/>
-                </DockPanel>
-            </Border>
         </Grid>
     </Grid>
 </Window>
