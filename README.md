@@ -166,7 +166,7 @@ git pull
 python -m pip install -e ".[dev]"
 ```
 
-Open **`GridSight.slnx`** in Visual Studio and restore NuGet packages. GridSight.Desktop is configured as the default startup project, so pressing F5 launches the desktop application. The traditional `GridSight.sln` is retained for compatibility and CI.
+Open **`GridSight.slnx`** in Visual Studio and restore NuGet packages. GridSight.Desktop is configured as the default startup project, so pressing F5 launches the desktop application. 
 
 ### Run Python workflows directly
 
@@ -252,7 +252,7 @@ The desktop app is a presentation and orchestration layer. It reuses GridSight.C
 
 ### Launch the desktop application
 
-Open `GridSight.slnx` in Visual Studio and restore NuGet packages. **GridSight.Desktop is the default startup project**, so press F5 to launch the main application. The traditional `GridSight.sln` remains available for compatibility. Alternatively, from the repository root:
+Open `GridSight.slnx` in Visual Studio and restore NuGet packages. **GridSight.Desktop is the default startup project**, so press F5 to launch the main application.  Alternatively, from the repository root:
 
 ```powershell
 dotnet run --project GridSight.Desktop
