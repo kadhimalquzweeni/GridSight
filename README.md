@@ -207,17 +207,26 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 
 ## Project layout
 
-- `src/gridsight_pipeline/`: Python vector, LiDAR, PDAL, Open3D, reporting and orchestration modules
-- `GridSight.Core/`: reusable .NET library, process runner and database repositories
-- `GridSight.Cli/`: .NET command-line application\n- `GridSight.Desktop/`: WPF Windows desktop GIS workspace
-- `GridSight.Tests/`: xUnit and PostGIS integration tests
-- `config/`: sample job configuration
-- `data/`: local SQLite database generated at runtime
-- `.github/workflows/`: GitHub Actions CI
-- `docker-compose.yml`: local PostGIS service
-- `sample-data/`: synthetic GeoJSON and generated LAS sample
-- `scripts/`: synthetic sample-data generator
-- `docs/`: architecture notes
+```text
+GridSight/
+├── GridSight.Desktop/       # WPF desktop GIS application and Views/
+├── GridSight.Cli/           # .NET command-line entry point
+├── GridSight.Core/          # Reusable .NET services and persistence
+├── GridSight.Tests/         # xUnit and PostGIS integration tests
+├── GridSight.sln            # Open this solution in Visual Studio
+├── src/gridsight_pipeline/  # Python geospatial engine
+├── tests/                   # Python tests
+├── config/                  # Shared application configuration
+├── sample-data/             # Synthetic GeoJSON and LAS examples
+├── scripts/                 # Sample-data generation tools
+├── docs/                    # Architecture and technical notes
+├── .github/workflows/       # CI automation
+├── docker-compose.yml       # Local PostGIS service
+└── pyproject.toml           # Python package and dependencies
+```
+
+- `data/` and `output/` are created locally and ignored by Git; `output/` keeps a `.gitkeep` placeholder.
+- Generated `output-lidar/` and `output-prefect/` reports are not source files and are no longer committed.
 
 ## Roadmap
 
