@@ -101,6 +101,9 @@ public partial class MainWindow : Window
             Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.User);
             Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.Process);
 
+            DatabaseStatusText.Text = "Starting PostGIS…";
+            await StartPostgresContainerAsync();
+
             if (_repository is IAsyncDisposable disposable)
                 await disposable.DisposeAsync();
             _repository = null;
@@ -111,6 +114,34 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             ShowError("Unable to configure PostgreSQL", exception);
+        }
+    }
+
+    private async Task StartPostgresContainerAsync()
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "docker",
+            Arguments = "compose up -d",
+            WorkingDirectory = _repositoryRoot!,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Could not start Docker. Make sure Docker Desktop is installed and running.");
+        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
+        var standardErrorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var standardOutput = await standardOutputTask;
+        var standardError = await standardErrorTask;
+
+        if (process.ExitCode != 0)
+        {
+            var detail = string.IsNullOrWhiteSpace(standardError) ? standardOutput : standardError;
+            throw new InvalidOperationException($"Docker Compose could not start PostGIS (exit code {process.ExitCode}). {detail.Trim()}");
         }
     }
 
@@ -337,8 +368,9 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            DatabaseStatusText.Text = "Database unavailable";
-            PythonStatusText.Text = exception.Message;
+            DatabaseStatusText.Text = "Database connection failed";
+            PythonStatusText.Text = exception.GetBaseException().Message;
+            PythonStatusText.ToolTip = exception.ToString();
         }
     }
 
