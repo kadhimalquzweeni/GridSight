@@ -90,9 +90,7 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(connectionString))
                 throw new InvalidOperationException($"Add {variableName}=... to your .env file, then try again.");
 
-            if ((connectionString.StartsWith('"') && connectionString.EndsWith('"')) ||
-                (connectionString.StartsWith('\\'') && connectionString.EndsWith('\\'')))
-                connectionString = connectionString[1..^1];
+            connectionString = connectionString.Trim().Trim('"');
 
             Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.User);
             Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.Process);
