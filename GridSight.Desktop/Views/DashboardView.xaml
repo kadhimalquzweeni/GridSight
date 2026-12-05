@@ -43,7 +43,6 @@
                                         <TextBlock Text="SPATIAL OVERVIEW" FontSize="11" FontWeight="Bold"/>
                                         <TextBlock Text="Latest generated corridor map" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
                                     </StackPanel>
-                                    <TextBlock Text="OUTPUT PREVIEW" Foreground="{StaticResource AccentBrush}" FontSize="9" FontWeight="Bold" DockPanel.Dock="Right" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <Border Grid.Row="1" Background="#101820" CornerRadius="5" BorderBrush="#2B3B47" BorderThickness="1" ClipToBounds="True">
                                     <Grid>
