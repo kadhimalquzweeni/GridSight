@@ -29,11 +29,14 @@
                     <Border Height="1" Background="#2B3B47" Margin="0,0,0,14"/>
                     <TextBlock Text="WORKSPACE STATUS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
                     <TextBlock x:Name="DatabaseStatusText" Text="Checking database…" FontSize="12" Margin="0,7,0,3"/>
-                    <Button x:Name="ConfigurePostgresButton" Content="Set PostgreSQL connection"
-                            Style="{StaticResource NavButton}" FontSize="11" MinHeight="32"
+                    <Button x:Name="ConfigurePostgresButton" Content="Start / connect PostgreSQL"
+                            Style="{StaticResource NavButton}" FontSize="11" MinHeight="36"
                             Padding="8,6" Margin="0,5,0,3"
-                            Click="ConfigurePostgres_Click"/>
-                    <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                            ToolTip="Check Docker Desktop, start the PostGIS container and connect GridSight."
+                            Click="ConfigurePostgresImproved_Click"/>
+                    <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="11"
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                               MaxHeight="92" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Margin="12,0">
                     <TextBlock Text="WORKSPACE" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
@@ -65,14 +68,10 @@
 
             <Grid Grid.Row="1">
                 <views:DashboardView x:Name="DashboardView" Visibility="Visible"/>
-
                 <views:AnalysisView x:Name="AnalysisView" Visibility="Collapsed"/>
-
                 <views:TerminalView x:Name="TerminalView" Visibility="Collapsed"/>
-
                 <views:HistoryView x:Name="HistoryView" Visibility="Collapsed"/>
             </Grid>
-
         </Grid>
     </Grid>
 </Window>
