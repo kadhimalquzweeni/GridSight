@@ -72,6 +72,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ConfigurePostgres_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var envFilePath = Path.Combine(_repositoryRoot!, ".env");
+            if (!File.Exists(envFilePath))
+                throw new FileNotFoundException("The .env file was not found. Copy .env.example to .env in the GridSight repository first.", envFilePath);
+
+            const string variableName = "GRIDSIGHT_POSTGRES_CONNECTION_STRING";
+            var connectionString = File.ReadLines(envFilePath)
+                .Select(line => line.Trim())
+                .Where(line => line.StartsWith(variableName + "=", StringComparison.Ordinal))
+                .Select(line => line[(variableName.Length + 1)..].Trim())
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException($"Add {variableName}=... to your .env file, then try again.");
+
+            if ((connectionString.StartsWith('"') && connectionString.EndsWith('"')) ||
+                (connectionString.StartsWith('\\'') && connectionString.EndsWith('\\'')))
+                connectionString = connectionString[1..^1];
+
+            Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.User);
+            Environment.SetEnvironmentVariable(variableName, connectionString, EnvironmentVariableTarget.Process);
+
+            if (_repository is IAsyncDisposable disposable)
+                await disposable.DisposeAsync();
+            _repository = null;
+
+            DatabaseStatusText.Text = "PostgreSQL connection set — checking…";
+            await RefreshDashboardAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError("Unable to configure PostgreSQL", exception);
+        }
+    }
+
     private string FindRepositoryRoot()
     {
         var candidates = new[] { Environment.CurrentDirectory, AppContext.BaseDirectory };
