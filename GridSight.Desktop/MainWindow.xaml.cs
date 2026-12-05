@@ -52,7 +52,7 @@ public partial class MainWindow : Window
         try
         {
             _repositoryRoot = FindRepositoryRoot();
-            _configurationPath = Path.Combine(_repositoryRoot, "dotnet", "config", "gridsight.json");
+            _configurationPath = Path.Combine(_repositoryRoot, "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
             AnalysisView.CorridorPathBox.Text = _configuration.Job.CorridorPath;
             AnalysisView.InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
@@ -81,7 +81,7 @@ public partial class MainWindow : Window
             while (directory is not null)
             {
                 if (File.Exists(Path.Combine(directory.FullName, "pyproject.toml")) &&
-                    File.Exists(Path.Combine(directory.FullName, "dotnet", "config", "gridsight.json")))
+                    File.Exists(Path.Combine(directory.FullName, "config", "gridsight.json")))
                     return directory.FullName;
                 directory = directory.Parent;
             }

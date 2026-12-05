@@ -1,5 +1,5 @@
 {
-  "pythonWorkingDirectory": "../..",
+  "pythonWorkingDirectory": "..",
   "databaseProvider": "PostgreSQL",
   "databasePath": "../data/gridsight.db",
   "postgresSqlConnectionStringEnvironmentVariable": "GRIDSIGHT_POSTGRES_CONNECTION_STRING",

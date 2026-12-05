@@ -53,8 +53,8 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Restore
-        run: dotnet restore dotnet/GridSight.sln
+        run: dotnet restore GridSight.sln
       - name: Build
-        run: dotnet build dotnet/GridSight.sln --configuration Release --no-restore
+        run: dotnet build GridSight.sln --configuration Release --no-restore
       - name: Run tests (including PostGIS integration)
-        run: dotnet test dotnet/GridSight.sln --configuration Release --no-build --verbosity normal
+        run: dotnet test GridSight.sln --configuration Release --no-build --verbosity normal

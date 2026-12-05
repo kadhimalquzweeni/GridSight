@@ -95,11 +95,11 @@ The PDAL and Open3D options require `--point-cloud`. They can also be combined w
 
 ## Milestone 3: .NET CLI and reusable library
 
-The dotnet directory contains a .NET 8 solution. GridSight.Core validates job configuration and provides a reusable process runner; GridSight.Cli loads JSON configuration and runs the Python pipeline; GridSight.Tests contains xUnit tests. Python remains responsible for geospatial operations while .NET owns job configuration and process lifecycle.
+The repository root contains the .NET 8 solution. GridSight.Core validates job configuration and provides a reusable process runner; GridSight.Cli loads JSON configuration and runs the Python pipeline; GridSight.Tests contains xUnit tests. Python remains responsible for geospatial operations while .NET owns job configuration and process lifecycle.
 
 ## Milestone 4: SQLite persistence
 
-The .NET library includes a SQLite-backed analysis-run repository using Microsoft.Data.Sqlite. Each execution is recorded with input metadata, timestamps, status, exit code, output streams and generated artifact details. Run completion and artifact registration are transactional. The CLI can display recent runs. The local database is created at dotnet/data/gridsight.db and is excluded from Git.
+The .NET library includes a SQLite-backed analysis-run repository using Microsoft.Data.Sqlite. Each execution is recorded with input metadata, timestamps, status, exit code, output streams and generated artifact details. Run completion and artifact registration are transactional. The CLI can display recent runs. The local database is created at data/gridsight.db and is excluded from Git.
 
 ## Milestone 5: PostgreSQL/PostGIS and DevOps
 
@@ -129,7 +129,7 @@ The compose file starts a persistent PostGIS 16 service with a named volume. It 
 
 ### Use PostgreSQL from GridSight
 
-Set `databaseProvider` to `PostgreSQL` in `dotnet/config/gridsight.json`. The connection string is read from the environment variable named by `postgresSqlConnectionStringEnvironmentVariable`, which defaults to `GRIDSIGHT_POSTGRES_CONNECTION_STRING`.
+Set `databaseProvider` to `PostgreSQL` in `config/gridsight.json`. The connection string is read from the environment variable named by `postgresSqlConnectionStringEnvironmentVariable`, which defaults to `GRIDSIGHT_POSTGRES_CONNECTION_STRING`.
 
 PowerShell example:
 
@@ -140,13 +140,13 @@ $env:GRIDSIGHT_POSTGRES_CONNECTION_STRING = "Host=localhost;Port=5432;Database=g
 Then run the CLI as usual:
 
 ```powershell
-dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json
+dotnet run --project GridSight.Cli -- --config config/gridsight.json
 ```
 
 To display recent runs:
 
 ```powershell
-dotnet run --project dotnet/src/GridSight.Cli -- --config dotnet/config/gridsight.json --history --limit 25
+dotnet run --project GridSight.Cli -- --config config/gridsight.json --history --limit 25
 ```
 
 The CLI imports each generated GeoJSON report into PostGIS after a successful Python analysis. Spatial features can be queried through `PostgresAnalysisRunRepository.CountFeaturesIntersectingAsync`; SQLite remains the default provider and does not store spatial feature geometries.
@@ -166,7 +166,7 @@ git pull
 python -m pip install -e ".[dev]"
 ```
 
-Open `dotnet/GridSight.sln` in Visual Studio and restore NuGet packages.
+Open `GridSight.sln` in Visual Studio and restore NuGet packages.
 
 ### Run Python workflows directly
 
@@ -192,7 +192,7 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 
 ```powershell
 python -m pytest
-dotnet test dotnet/GridSight.sln
+dotnet test GridSight.sln
 ```
 
 Prefect-specific tests are skipped when Prefect is not installed. PDAL/Open3D integration tests are skipped when their respective optional libraries are unavailable. To install the Python test and Prefect dependencies:
@@ -208,11 +208,11 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 ## Project layout
 
 - `src/gridsight_pipeline/`: Python vector, LiDAR, PDAL, Open3D, reporting and orchestration modules
-- `dotnet/src/GridSight.Core/`: reusable .NET library, process runner and database repositories
-- `dotnet/src/GridSight.Cli/`: .NET command-line application\n- `dotnet/src/GridSight.Desktop/`: WPF Windows desktop GIS workspace
-- `dotnet/tests/GridSight.Tests/`: xUnit and PostGIS integration tests
-- `dotnet/config/`: sample job configuration
-- `dotnet/data/`: local SQLite database generated at runtime
+- `GridSight.Core/`: reusable .NET library, process runner and database repositories
+- `GridSight.Cli/`: .NET command-line application\n- `GridSight.Desktop/`: WPF Windows desktop GIS workspace
+- `GridSight.Tests/`: xUnit and PostGIS integration tests
+- `config/`: sample job configuration
+- `data/`: local SQLite database generated at runtime
 - `.github/workflows/`: GitHub Actions CI
 - `docker-compose.yml`: local PostGIS service
 - `sample-data/`: synthetic GeoJSON and generated LAS sample
@@ -243,13 +243,13 @@ The desktop app is a presentation and orchestration layer. It reuses GridSight.C
 
 ### Launch the desktop application
 
-Open `dotnet/GridSight.sln` in Visual Studio, restore NuGet packages, then set **GridSight.Desktop** as the startup project. Alternatively, from the repository root:
+Open `GridSight.sln` in Visual Studio, restore NuGet packages, then set **GridSight.Desktop** as the startup project. Alternatively, from the repository root:
 
 ```powershell
-dotnet run --project dotnet/src/GridSight.Desktop
+dotnet run --project GridSight.Desktop
 ```
 
-The application locates `dotnet/config/gridsight.json` from the repository root. If a repository-local `.venv` exists, its `Scripts/python.exe` is preferred automatically; otherwise the configured Python executable is used. The app reads the same database provider and PostgreSQL connection-string environment variable as the CLI.
+The application locates `config/gridsight.json` from the repository root. If a repository-local `.venv` exists, its `Scripts/python.exe` is preferred automatically; otherwise the configured Python executable is used. The app reads the same database provider and PostgreSQL connection-string environment variable as the CLI.
 
 The initial desktop milestone includes:
 - Overview cards for run count, latest status and active database provider.
