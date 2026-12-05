@@ -35,7 +35,8 @@
                                 <TextBox x:Name="TerminalCommandBox" Grid.Column="1" FontFamily="Consolas" FontSize="12"
                                          ToolTip="Enter a PowerShell command and press Enter"/>
                                 <Button x:Name="TerminalRunButton" Grid.Column="2" Content="Run command" Width="116"
-                                        Style="{StaticResource PrimaryButton}" Margin="10,0,0,0"/>
+                                        Background="#263B48" Foreground="#FFFFFF" BorderBrush="#39B6A5"
+                                        BorderThickness="1" FontWeight="Bold" Margin="10,0,0,0"/>
                             </Grid>
                         </Grid>
                     </Border>
