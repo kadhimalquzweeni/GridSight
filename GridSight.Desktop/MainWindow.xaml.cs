@@ -78,7 +78,13 @@ public partial class MainWindow : Window
         {
             var envFilePath = Path.Combine(_repositoryRoot!, ".env");
             if (!File.Exists(envFilePath))
-                throw new FileNotFoundException("The .env file was not found. Copy .env.example to .env in the GridSight repository first.", envFilePath);
+            {
+                var exampleEnvPath = Path.Combine(_repositoryRoot!, ".env.example");
+                if (!File.Exists(exampleEnvPath))
+                    throw new FileNotFoundException("Neither .env nor .env.example could be found in the GridSight repository.", exampleEnvPath);
+
+                File.Copy(exampleEnvPath, envFilePath);
+            }
 
             const string variableName = "GRIDSIGHT_POSTGRES_CONNECTION_STRING";
             var connectionString = File.ReadLines(envFilePath)
