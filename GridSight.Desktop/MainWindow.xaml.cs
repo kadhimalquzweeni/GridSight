@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         DashboardView.OpenInteractiveMapButton.Click += MapNavButton_Click;
         DashboardView.ViewHistoryButton.Click += HistoryNavButton_Click;
         AnalysisView.BrowseCorridorButton.Click += BrowseCorridor_Click;
-        AnalysisView.BrowseInputButton.Click += BrowseInput_Click;
+        AnalysisView.BrowseInputButton.Click += BrowseInput_Click;\n        AnalysisView.BrowseBaselineButton.Click += BrowseBaseline_Click;
         AnalysisView.InputTypeCombo.SelectionChanged += InputTypeCombo_SelectionChanged;
         AnalysisView.RunButton.Click += RunAnalysis_Click;
         AnalysisView.CancelButton.Click += CancelRun_Click;
@@ -217,7 +217,7 @@ public partial class MainWindow : Window
             VegetationClasses = _configuration!.Job.VegetationClasses,
             ChunkSize = _configuration.Job.ChunkSize,
             GroundClass = _configuration.Job.GroundClass,
-            GroundSearchDistance = _configuration.Job.GroundSearchDistance,
+            GroundSearchDistance = _configuration.Job.GroundSearchDistance,\n            BaselinePointCloudPath = isLidar && !string.IsNullOrWhiteSpace(baselinePath) ? baselinePath : null,\n            BaselineSurveyDate = AnalysisView.BaselineSurveyDateBox.Text.Trim(),\n            SurveyDate = AnalysisView.SurveyDateBox.Text.Trim(),\n            ChangeCellSizeMetres = changeCellSize,\n            ChangeHeightThresholdSourceUnits = changeThreshold,
             LogLevel = _configuration.Job.LogLevel,
             PythonExecutable = ResolvePythonExecutable()
         };
@@ -327,7 +327,7 @@ public partial class MainWindow : Window
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
         var names = inputType == "LiDAR"
-            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
+            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "vegetation_changes.geojson", "vegetation_growth.csv", "vegetation_change_summary.json", "vegetation_change_model.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
             : new[] { "corridor_preview.geojson", "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
         return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
         {
@@ -739,7 +739,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true) AnalysisView.CorridorPathBox.Text = MakeRepositoryRelative(dialog.FileName);
     }
 
-    private void BrowseInput_Click(object sender, RoutedEventArgs e)
+    private void BrowseBaseline_Click(object sender, RoutedEventArgs e)\n    {\n        var dialog = new OpenFileDialog { Title = "Select baseline LAS / LAZ survey", Filter = "LiDAR files (*.las;*.laz)|*.las;*.laz|All files (*.*)|*.*" };\n        if (dialog.ShowDialog(this) == true) AnalysisView.BaselinePointCloudPathBox.Text = MakeRepositoryRelative(dialog.FileName);\n    }\n\n    private void BrowseInput_Click(object sender, RoutedEventArgs e)
     {
         var lidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
         var dialog = new OpenFileDialog
