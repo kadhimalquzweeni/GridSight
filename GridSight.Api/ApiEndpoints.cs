@@ -13,6 +13,7 @@ public static class ApiEndpoints
             Results.Ok(new { status = "ok", workerLeaseHeld = runtime.IsWorkerLeaseHeld }));
 
         var api = endpoints.MapGroup("/api/v1");
+        api.MapGridSightDatasetEndpoints();
 
         api.MapPost("/jobs", async (
             SubmitAnalysisRequest request,
