@@ -180,7 +180,7 @@ def build_terrain_model(
     if metric_crs is None:
         raise ValueError("Could not determine a suitable projected CRS for corridor data")
     corridors = corridors.to_crs(metric_crs)
-    bounds_geometry = corridors.geometry.union_all().buffer(buffer_metres)
+    bounds_geometry = corridors.geometry.unary_union.buffer(buffer_metres)
     min_x, min_y, max_x, max_y = bounds_geometry.bounds
     ground, source_crs, source_crs_text = _read_ground_returns(
         point_cloud_path, metric_crs, chunk_size, ground_class
@@ -220,7 +220,7 @@ def build_terrain_model(
     raster_path = output / "terrain_dtm.tif"
     with rasterio.open(
         raster_path, "w", driver="GTiff", height=rows, width=columns, count=1,
-        dtype="float32", crs=metric_crs, transform=transform, nodata=NODATA,
+        dtype="float32", crs=metric_crs.to_wkt(), transform=transform, nodata=NODATA,
         compress="deflate", predictor=3,
     ) as dataset:
         dataset.write(raster, 1)
