@@ -45,6 +45,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         public string Stage { get; set; } = "Waiting in queue";
         public string? Error { get; set; }
         public CancellationTokenSource Cancellation { get; } = new();
+        public Task PendingPersistence { get; set; } = Task.CompletedTask;
         public GridSightJobSnapshot Snapshot() => new(Id, SubmittedAtUtc, StartedAtUtc,
             CompletedAtUtc, State, ProgressPercent, Stage, Error, Options.OutputDirectory);
         public GridSightPersistedJob Persisted() => new(Id, SubmittedAtUtc, StartedAtUtc,
@@ -248,7 +249,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                         entry.ProgressPercent = nextPercent;
                         entry.Stage = nextStage;
                     }
-                    if (checkpoint) _ = PersistProgressAsync(entry);
+                    if (checkpoint) QueueProgressPersistence(entry);
                     Publish(entry);
                 });
 
@@ -288,6 +289,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                 {
                     ReleaseOutput(entry);
                     Publish(entry);
+                    try { await entry.PendingPersistence; } catch { }
                     try { await PersistAsync(entry, CancellationToken.None); }
                     catch { /* Preserve worker availability; the next startup marks stale Running jobs interrupted. */ }
                     entry.Cancellation.Dispose();
@@ -309,6 +311,14 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             await _persistence.SaveJobAsync(persisted, cancellationToken);
         }
         finally { _persistenceGate.Release(); }
+    }
+
+    private void QueueProgressPersistence(Entry entry)
+    {
+        lock (_sync)
+            entry.PendingPersistence = entry.PendingPersistence.ContinueWith(
+                _ => PersistProgressAsync(entry), CancellationToken.None,
+                TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
     }
 
     private async Task PersistProgressAsync(Entry entry)
