@@ -51,7 +51,7 @@ public sealed class PostgresAnalysisRunRepositoryTests
 
         await repository.SaveJobAsync(job);
         Assert.Equal(1, await repository.MarkInterruptedJobsAsync(DateTimeOffset.UtcNow));
-        var recovered = Assert.Single((await repository.GetJobsAsync()).Where(item => item.Id == job.Id));
+        var recovered = Assert.Single(await repository.GetJobsAsync(), item => item.Id == job.Id);
         Assert.Equal("Failed", recovered.State);
         Assert.Equal(35, recovered.ProgressPercent);
         Assert.Equal(options.PointCloudPath, recovered.DeserializeOptions().PointCloudPath);
