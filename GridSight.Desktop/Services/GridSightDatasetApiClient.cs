@@ -239,4 +239,10 @@ public sealed record DatasetAnalysisRequest
     public Guid? VegetationDatasetId { get; init; }
     public Guid? PointCloudDatasetId { get; init; }
     public double BufferMeters { get; init; } = 25;
+    public Guid? BaselinePointCloudDatasetId { get; init; }
+    public string? BaselineSurveyDate { get; init; }
+    public string? SurveyDate { get; init; }
+    public double ChangeCellSizeMetres { get; init; } = 2;
+    public double ChangeHeightThresholdSourceUnits { get; init; } = 0.5;
+    public bool ConfirmVerticalReferenceCompatibility { get; init; }
 }
