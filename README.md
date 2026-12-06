@@ -195,10 +195,30 @@ GeoJSON:
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --vegetation sample-data/vegetation.geojson --output output --buffer-meters 25
 ```
 
-Generate the synthetic LAS sample:
+Generate the small five-return LAS smoke-test sample:
 
 ```powershell
 python scripts/create_sample_point_cloud.py
+```
+
+Generate the dense synthetic corridor scene for the desktop 3D viewer and pipeline:
+
+```powershell
+python scripts/create_corridor_point_cloud.py
+```
+
+This creates `sample-data/corridor_lidar_sample.las` with 100,000 deterministic synthetic returns: 80,000 class-2 ground points, 18,000 class-3/4/5 vegetation points clustered along four corridor sections, and 2,000 vegetation points outside the default 25 m buffer. The terrain has gentle elevation variation, and vegetation returns are generated above nearby ground elevations so the ground-reference and height-summary workflow can be explored. The generated LAS is local test data and is not committed to the repository.
+
+The point counts and random seed can be changed:
+
+```powershell
+python scripts/create_corridor_point_cloud.py --ground-points 80000 --vegetation-points 18000 --outside-points 2000 --seed 42
+```
+
+Run the dense dataset through GridSight:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --buffer-meters 25
 ```
 
 LiDAR:
