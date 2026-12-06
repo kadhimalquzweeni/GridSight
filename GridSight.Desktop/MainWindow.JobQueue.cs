@@ -6,9 +6,14 @@ namespace GridSight.Desktop;
 
 public partial class MainWindow
 {
-    private void InitializeJobQueue()
+    private async Task InitializeJobQueueAsync()
     {
-        _jobQueue = new GridSightJobQueue(ExecuteQueuedJobAsync, maxConcurrentJobs: 1, maxQueuedJobs: 50);
+        var repository = await GetRepositoryAsync();
+        if (repository is not IGridSightJobRepository jobRepository)
+            throw new InvalidOperationException("The configured database does not support persistent job storage.");
+        _jobQueue = new GridSightJobQueue(ExecuteQueuedJobAsync, maxConcurrentJobs: 1,
+            maxQueuedJobs: 50, persistence: jobRepository);
+        await _jobQueue.InitializeAsync();
         _jobQueue.JobChanged += JobQueue_JobChanged;
     }
 
@@ -211,12 +216,12 @@ public partial class MainWindow
             AnalysisView.JobsGrid.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectedId.Value);
     }
 
-    private void CancelQueuedJob()
+    private async Task CancelQueuedJobAsync()
     {
         if (_jobQueue is null) return;
         var selected = AnalysisView.JobsGrid.SelectedItem as GridSightJobSnapshot
             ?? _jobQueue.GetJobs().FirstOrDefault(job =>
                 job.State is GridSightJobState.Running or GridSightJobState.Queued);
-        if (selected is not null) _jobQueue.Cancel(selected.Id);
+        if (selected is not null) await _jobQueue.CancelAsync(selected.Id);
     }
 }
