@@ -268,6 +268,20 @@ public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysis
             reader.GetDouble(8), reader.IsDBNull(9) ? null : reader.GetInt32(9), reader.GetString(10), reader.GetString(11));
     }
 
+    public async Task<AnalysisRun?> GetRunByOutputDirectoryAsync(string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, started_at_utc, completed_at_utc, status, input_type, corridor_path, input_path, output_directory, buffer_meters, exit_code, standard_output, standard_error FROM analysis_runs WHERE output_directory=$output ORDER BY started_at_utc DESC LIMIT 1;";
+        command.Parameters.AddWithValue("$output", outputDirectory);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+        return new AnalysisRun(Guid.Parse(reader.GetString(0)), DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture),
+            reader.IsDBNull(2) ? null : DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+            reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7),
+            reader.GetDouble(8), reader.IsDBNull(9) ? null : reader.GetInt32(9), reader.GetString(10), reader.GetString(11));
+    }
     public async Task<IReadOnlyList<AnalysisArtifact>> GetArtifactsAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         var artifacts = new List<AnalysisArtifact>();
