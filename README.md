@@ -249,11 +249,33 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 
 Analysis jobs are now stored in the configured database rather than only in memory. SQLite and PostgreSQL both persist the complete job configuration, identifiers, timestamps, lifecycle state, progress checkpoints and errors. On startup, queued jobs are restored automatically; jobs that were running when the application stopped are marked failed/interrupted in both the job queue and analysis history. Interrupted work is not silently re-executed: the user chooses Retry, which creates a new job and a dedicated retry output directory to protect partial outputs from the earlier attempt. The desktop app enforces one active instance per Windows session. This is durable local job management, not a distributed worker system or a resumable Python process.
 
+## Milestone 23: REST API and external integrations
+
+GridSight.Api is a separate .NET 8 ASP.NET Core host that exposes the existing job scheduler, Python pipeline, analysis history and PostgreSQL/PostGIS features over an authenticated HTTP API. It supports analysis submission, job listing/status/cancellation/retry, run history, registered artifact downloads, GeoJSON feature retrieval and geometry-intersection queries. The API does not duplicate geospatial algorithms or accept caller-controlled output directories or Python executable paths.
+
+Every `/api/v1` endpoint requires an `X-GridSight-Api-Key` header. The API refuses to start unless `GRIDSIGHT_API_KEY` is configured with at least 32 characters. It binds to loopback port 5080 by default. Input files must already exist beneath `GRIDSIGHT_API_INPUT_ROOT` (the repository root by default); outputs are written beneath `data/api-output` unless `GRIDSIGHT_API_OUTPUT_ROOT` is configured. Large LAS/LAZ uploads are not part of this milestone.
+
+The desktop app and API acquire a renewable database-backed worker lease. Only one process can recover or execute the persisted job queue at a time, preventing duplicate execution when both interfaces share a database. Close GridSight Desktop before starting the API, or stop the API before reopening the desktop application. See [REST API setup, authentication and endpoint examples](docs/REST-API.md).
+
+Start the API from PowerShell after setting a secret:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:GRIDSIGHT_API_KEY = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+dotnet run --project GridSight.Api
+```
+
+Spatial feature endpoints require PostgreSQL/PostGIS; job, history and artifact endpoints also work with SQLite. The API is a single-worker integration host, not a distributed task broker. All network/vegetation proximity outputs retain their educational-prototype limitations and must not be used for real electrical safety or vegetation-management decisions.
+
 ## Project layout
 
 ```text
 GridSight/
 ├── GridSight.Desktop/       # WPF desktop GIS application, Views/ and Controls/
+├── GridSight.Api/           # ASP.NET Core REST API
 ├── GridSight.Cli/           # .NET command-line entry point
 ├── GridSight.Core/          # Reusable .NET services and persistence
 ├── GridSight.Tests/         # xUnit and PostGIS integration tests
@@ -325,8 +347,13 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.\n16. Repeat-survey vegetation change detection and growth summaries.\n17. Persistent job management with startup recovery, interrupted-run reconciliation and isolated retries.
-
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.
+13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.
+14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.
+15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.
+16. Repeat-survey vegetation change detection and growth summaries.
+17. Persistent job management with startup recovery, interrupted-run reconciliation and isolated retries.
+18. ASP.NET Core REST API for authenticated job submission, status, cancellation, retry, run history, artifact downloads and PostGIS feature queries.
 
 ## Milestone 13: Windows desktop GIS workspace
 
