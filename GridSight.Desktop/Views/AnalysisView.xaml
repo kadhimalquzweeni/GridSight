@@ -79,14 +79,22 @@
                     </Border>
                     <Border Grid.Column="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="150"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <StackPanel>
                                 <TextBlock Text="PROCESSING CONSOLE" FontSize="11" FontWeight="Bold"/>
                                 <TextBlock x:Name="RunStatusText" Text="Ready to analyse" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,5,0,12"/>
                                 <ProgressBar x:Name="RunProgressBar" Height="4" IsIndeterminate="False" Visibility="Collapsed" Background="#263744" Foreground="{StaticResource AccentBrush}" BorderThickness="0"/>
                             </StackPanel>
                             <TextBox x:Name="ConsoleOutputBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Background="#0D151B" BorderBrush="#2B3B47" Padding="12" Margin="0,14,0,14"/>
-                            <TextBlock Grid.Row="2" Text="Run logs are captured with the analysis record in the configured database." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
+                                                        <DataGrid x:Name="JobsGrid" Grid.Row="2" Margin="0,0,0,12" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="JOB" Binding="{Binding Id}" Width="150"/>
+                                    <DataGridTextColumn Header="STATUS" Binding="{Binding State}" Width="90"/>
+                                    <DataGridTextColumn Header="PROGRESS" Binding="{Binding ProgressPercent, StringFormat={}{0}%}" Width="85"/>
+                                    <DataGridTextColumn Header="STAGE" Binding="{Binding Stage}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Grid.Row="3" Text="Select a queued or running job and use Cancel run to stop it. Run records and artifacts are persisted in the configured database." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
                         </Grid>
                     </Border>
     </Grid>
