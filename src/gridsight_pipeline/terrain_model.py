@@ -310,6 +310,19 @@ def build_terrain_model(
     to_source = Transformer.from_crs(metric_crs, source_crs, always_xy=True)
     source_x, source_y = to_source.transform(viewer_x, viewer_y)
     viewer_elevations = raster[np.ix_(viewer_rows, viewer_columns)]
+    terrain_rows = []
+    for row_index in range(len(viewer_rows)):
+        row = []
+        for column_index in range(len(viewer_columns)):
+            elevation = viewer_elevations[row_index, column_index]
+            row.append(
+                [
+                    float(source_x[row_index, column_index]),
+                    float(source_y[row_index, column_index]),
+                    float(elevation),
+                ] if elevation != NODATA else None
+            )
+        terrain_rows.append(row)
     terrain_model = {
         "model_type": "gridsight_terrain_surface",
         "coordinate_reference_system": source_crs_text,
@@ -317,12 +330,7 @@ def build_terrain_model(
         "source_point_cloud_crs": source_crs_text,
         "grid_columns": int(len(viewer_columns)),
         "grid_rows": int(len(viewer_rows)),
-        "x_coordinates": np.asarray(source_x).tolist(),
-        "y_coordinates": np.asarray(source_y).tolist(),
-        "elevation_rows": [
-            [float(value) if value != NODATA else None for value in row]
-            for row in viewer_elevations
-        ],
+        "terrain_rows": terrain_rows,
         "vertical_units_notice": "Elevations retain the LAS/LAZ source Z units.",
         "safety_notice": summary["safety_notice"],
     }
