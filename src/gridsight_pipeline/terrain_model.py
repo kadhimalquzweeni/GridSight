@@ -79,21 +79,23 @@ def _idw(tree: cKDTree, ground: np.ndarray, xy: np.ndarray, neighbours: int, max
         distances = distances[:, None]
         indices = indices[:, None]
     valid = np.isfinite(distances) & (indices < len(ground))
+    safe_indices = np.clip(indices, 0, len(ground) - 1)
+    z_values = ground[safe_indices, 2]
+    weights = np.where(valid, 1.0 / np.maximum(distances, 1e-6) ** 2, 0.0)
+    weight_totals = weights.sum(axis=1)
     elevations = np.full(len(xy), np.nan, dtype=float)
-    sample_distance = np.full(len(xy), np.nan, dtype=float)
-    for row in range(len(xy)):
-        mask = valid[row]
-        if not mask.any():
-            continue
-        d = distances[row, mask]
-        z = ground[indices[row, mask], 2]
-        exact = d <= 1e-9
-        if exact.any():
-            elevations[row] = float(z[exact][0])
-        else:
-            weights = 1.0 / np.maximum(d, 1e-6) ** 2
-            elevations[row] = float(np.sum(weights * z) / np.sum(weights))
-        sample_distance[row] = float(d.min())
+    has_samples = weight_totals > 0
+    weighted_totals = (weights * np.where(valid, z_values, 0.0)).sum(axis=1)
+    elevations[has_samples] = weighted_totals[has_samples] / weight_totals[has_samples]
+
+    exact = valid & (distances <= 1e-9)
+    exact_rows = exact.any(axis=1)
+    if exact_rows.any():
+        first_exact = exact.argmax(axis=1)
+        elevations[exact_rows] = z_values[np.arange(len(xy))[exact_rows], first_exact[exact_rows]]
+
+    nearest = np.where(valid, distances, np.inf).min(axis=1)
+    sample_distance = np.where(np.isfinite(nearest), nearest, np.nan)
     return elevations, sample_distance
 
 
