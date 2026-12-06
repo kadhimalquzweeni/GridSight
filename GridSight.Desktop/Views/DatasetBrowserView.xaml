@@ -71,14 +71,44 @@
             </Border>
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions><RowDefinition Height="0.95*"/><RowDefinition Height="1.05*"/></Grid.RowDefinitions>
-                <Border Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock Text="SPATIAL COVERAGE" FontSize="11" FontWeight="Bold"/>
-                            <TextBlock x:Name="CoverageCrsText" DockPanel.Dock="Right" Text="No dataset selected" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-                        </DockPanel>
-                        <Border Grid.Row="1" Background="#0D151B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                <Border Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                    <TabControl>
+                        <TabItem Header="Coverage extents">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock x:Name="CoverageCrsText" Grid.Row="0" Text="No dataset selected" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="2,0,0,7"/>
+                                <Border Grid.Row="1" Background="#0D151B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                                    <controls:DatasetExtentViewport x:Name="CoverageViewport"/>
+                                </Border>
+                                <TextBlock Grid.Row="2" Text="Native-coordinate bounding extents. Overlays require matching CRS and horizontal units." Foreground="{StaticResource MutedBrush}" FontSize="9" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="GeoJSON feature map">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                        <ComboBox x:Name="MapDatasetCombo" Width="190" Height="30" DisplayMemberPath="Name" Margin="0,0,7,0"/>
+                                        <Button Content="Add layer" Width="82" Height="30" Padding="6,3" Margin="0,0,6,0" Click="AddMapLayer_Click"/>
+                                        <Button Content="Fit" Width="48" Height="30" Padding="6,3" Margin="0,0,6,0" Click="FitFeatureMap_Click"/>
+                                        <Button Content="Clear" Width="58" Height="30" Padding="6,3" Click="ClearMapLayers_Click"/>
+                                    </StackPanel>
+                                    <TextBlock Text="WGS84 vector features" VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource MutedBrush}"/>
+                                </DockPanel>
+                                <Border Grid.Row="1" Background="#0D151B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                                    <controls:MapViewport x:Name="FeatureMapViewport"/>
+                                </Border>
+                                <Grid Grid.Row="2" Margin="0,7,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="LAYERS" VerticalAlignment="Center" FontSize="9" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                                    <ListBox x:Name="LoadedMapLayersList" Grid.Column="1" Height="48" Background="#101B23" BorderBrush="{StaticResource BorderBrush}" Foreground="{StaticResource TextBrush}" FontSize="10"/>
+                                    <TextBlock x:Name="FeatureMapSelectionText" Grid.Column="2" Text="Add a GeoJSON dataset to inspect its actual features. Select a feature to view its attributes." TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="10" Foreground="{StaticResource MutedBrush}"/>
+                                </Grid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Border>
+                <Border Grid.Row="1" Background="#0D151B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
                             <controls:DatasetExtentViewport x:Name="CoverageViewport"/>
                         </Border>
                         <TextBlock Grid.Row="2" Text="Coverage extents only. Overlays are shown only for matching coordinate reference systems." Foreground="{StaticResource MutedBrush}" FontSize="9" Margin="0,6,0,0" TextWrapping="Wrap"/>
