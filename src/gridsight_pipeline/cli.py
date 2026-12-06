@@ -30,6 +30,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--ground-class", type=int, default=2, help="LAS ground classification code (default: 2)")
     parser.add_argument(
+        "--terrain-model", action="store_true",
+        help="Build a ground-return DTM, corridor elevation profile and native 3D terrain overlay",
+    )
+    parser.add_argument("--terrain-resolution-metres", type=float, default=2.0, help="DTM grid resolution (default: 2 m)")
+    parser.add_argument("--terrain-max-distance-metres", type=float, default=15.0, help="Maximum ground-return interpolation distance (default: 15 m)")
+    parser.add_argument("--profile-interval-metres", type=float, default=10.0, help="Corridor elevation-profile sample interval (default: 10 m)")
+    parser.add_argument(
         "--network-model", action="store_true",
         help="Generate synthetic overhead supports/conductors and illustrative 3D vegetation proximity outputs",
     )
@@ -90,11 +97,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     uses_point_cloud_tools = (
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
-    if (uses_point_cloud_tools or args.desktop_preview or args.network_model) and not args.point_cloud:
-        build_parser().error("PDAL, Open3D, desktop preview and network-model options require --point-cloud")
+    if (uses_point_cloud_tools or args.desktop_preview or args.network_model or args.terrain_model) and not args.point_cloud:
+        build_parser().error("PDAL, Open3D, desktop preview, network-model and terrain-model options require --point-cloud")
 
-    if args.orchestrated and args.network_model:
-        build_parser().error("--network-model is not yet available with --orchestrated")
+    if args.orchestrated and (args.network_model or args.terrain_model):
+        build_parser().error("--network-model and --terrain-model are not yet available with --orchestrated")
 
     if args.orchestrated:
         try:
@@ -186,6 +193,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.exception("Synthetic network modelling failed")
             return 1
 
+
+    if args.point_cloud and args.terrain_model:
+        try:
+            from gridsight_pipeline.terrain_model import build_terrain_model
+            terrain_result = build_terrain_model(
+                args.corridor, args.point_cloud, args.output,
+                resolution_metres=args.terrain_resolution_metres,
+                max_interpolation_distance_metres=args.terrain_max_distance_metres,
+                profile_interval_metres=args.profile_interval_metres,
+                buffer_metres=args.buffer_meters,
+                ground_class=args.ground_class,
+                chunk_size=args.chunk_size,
+            )
+            logging.info("Terrain GeoTIFF: %s", terrain_result["raster_path"])
+            logging.info("Elevation profile: %s", terrain_result["profile_path"])
+            logging.info("Terrain model for desktop viewer: %s", terrain_result["viewer_path"])
+            logging.info("Terrain summary: %s", terrain_result["summary_path"])
+        except Exception:
+            logging.exception("Terrain modelling failed")
+            return 1
+
     if args.point_cloud and args.desktop_preview:
         try:
             from gridsight_pipeline.point_cloud_tools import create_desktop_preview
@@ -241,6 +269,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             network_summary = Path(args.output) / "network_clearance_summary.csv"
             if network_summary.is_file():
                 summary_paths.append(network_summary)
+        if args.terrain_model:
+            elevation_profile = Path(args.output) / "elevation_profile.csv"
+            if elevation_profile.is_file():
+                summary_paths.append(elevation_profile)
         map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output, summary_paths)
     except Exception:
         logging.exception("Could not generate the visual report")
