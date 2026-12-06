@@ -54,9 +54,12 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
-                                <DockPanel Grid.Row="2" Margin="0,13,0,0">
-                                    <TextBlock x:Name="MapPathText" Text="Waiting for first analysis" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                    <Button Content="Refresh" x:Name="RefreshDashboardButton" DockPanel.Dock="Right" Padding="10,5" Margin="8,0,0,0"/>
+                                <DockPanel Grid.Row="2" Margin="0,13,0,0" LastChildFill="False">
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                        <Button Content="Open interactive map" x:Name="OpenInteractiveMapButton" Padding="10,5" Margin="8,0,0,0"/>
+                                        <Button Content="Refresh" x:Name="RefreshDashboardButton" Padding="10,5" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="MapPathText" Text="Waiting for first analysis" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                             </Grid>
                         </Border>
