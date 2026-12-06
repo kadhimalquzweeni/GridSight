@@ -203,8 +203,12 @@ public partial class MainWindow
 
     private void JobsGridRefresh()
     {
-        if (_jobQueue is not null)
-            AnalysisView.JobsGrid.ItemsSource = _jobQueue.GetJobs();
+        if (_jobQueue is null) return;
+        var selectedId = (AnalysisView.JobsGrid.SelectedItem as GridSightJobSnapshot)?.Id;
+        var jobs = _jobQueue.GetJobs();
+        AnalysisView.JobsGrid.ItemsSource = jobs;
+        if (selectedId is not null)
+            AnalysisView.JobsGrid.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectedId.Value);
     }
 
     private void CancelQueuedJob()
