@@ -27,7 +27,7 @@ def create_repeat_survey(baseline_path, output_path, *, seed=84, growth_fraction
     current.z[growth] = np.asarray(current.z)[growth] + growth_source_units
     new_count = int(len(vegetation_indices) * new_fraction)
     if new_count:
-        additions = baseline[rng.choice(vegetation_indices, size=new_count, replace=True)].copy()
+        additions = baseline[rng.choice(vegetation_indices, size=new_count, replace=True)]
         additions.x = np.asarray(additions.x) + rng.normal(0, 0.45, new_count)
         additions.y = np.asarray(additions.y) + rng.normal(0, 0.45, new_count)
         additions.z = np.asarray(additions.z) + rng.uniform(0.8, 2.0, new_count)
