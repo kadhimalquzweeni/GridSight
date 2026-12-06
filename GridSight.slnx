@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="GridSight.Core/GridSight.Core.csproj" />
   <Project Path="GridSight.Cli/GridSight.Cli.csproj" />
+  <Project Path="GridSight.Api/GridSight.Api.csproj" />
   <Project Path="GridSight.Tests/GridSight.Tests.csproj" />
   <Project Path="GridSight.Desktop/GridSight.Desktop.csproj" DefaultStartup="true" />
 </Solution>
