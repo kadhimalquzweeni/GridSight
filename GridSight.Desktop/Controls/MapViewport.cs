@@ -76,9 +76,6 @@ public sealed class MapViewport : FrameworkElement
             throw new InvalidDataException("The selected GeoJSON must contain a FeatureCollection or Feature.");
         }
 
-        if (features.Count == 0)
-            throw new InvalidDataException("The GeoJSON layer contains no renderable features.");
-
         var layer = new MapLayer(name, new SolidColorBrush(stroke), new SolidColorBrush(fill), visible, features);
         layer.Stroke.Freeze();
         layer.Fill.Freeze();
