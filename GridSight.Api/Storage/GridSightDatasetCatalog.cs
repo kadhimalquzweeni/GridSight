@@ -16,7 +16,7 @@ public sealed record GridSightDataset(
     DateOnly? SurveyDate,
     int Version,
     long? FeatureCount,
-    ulong? PointCount);
+    ulong? PointCount,\n    DatasetSpatialMetadata? SpatialMetadata);\n\npublic sealed record DatasetSpatialMetadata(\n    string CoordinateReferenceSystem,\n    string HorizontalUnits,\n    double MinX, double MinY, double MaxX, double MaxY,\n    double? MinZ, double? MaxZ,\n    string ExtentType);
 
 public sealed class DatasetUploadTooLargeException(string message) : Exception(message);
 
@@ -145,9 +145,12 @@ public sealed class GridSightDatasetCatalog
             var featureCount = type == "PointCloud"
                 ? (long?)null
                 : await ValidateGeoJsonAsync(stagingPath, cancellationToken);
-            var pointCount = type == "PointCloud"
-                ? ValidatePointCloud(stagingPath, safeFileName, totalBytes)
-                : (ulong?)null;
+            var pointCloudInspection = type == "PointCloud"
+                ? InspectPointCloud(stagingPath, safeFileName, totalBytes)
+                : ((ulong PointCount, DatasetSpatialMetadata SpatialMetadata)?)null;
+            var pointCount = pointCloudInspection?.PointCount;
+            var spatialMetadata = pointCloudInspection?.SpatialMetadata
+                ?? await ReadGeoJsonSpatialMetadataAsync(stagingPath, cancellationToken);
 
             Directory.CreateDirectory(datasetDirectory);
             var finalPath = Path.Combine(datasetDirectory, safeFileName);
@@ -160,7 +163,7 @@ public sealed class GridSightDatasetCatalog
             var dataset = new GridSightDataset(id, displayName, type, safeFileName,
                 Path.Combine(id.ToString("N"), safeFileName), totalBytes,
                 Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(),
-                DateTimeOffset.UtcNow, surveyDate, version, featureCount, pointCount);
+                DateTimeOffset.UtcNow, surveyDate, version, featureCount, pointCount, spatialMetadata);
             _datasets.Add(dataset);
             await SaveCatalogueAsync(cancellationToken);
             return dataset;
@@ -266,7 +269,122 @@ public sealed class GridSightDatasetCatalog
         return count;
     }
 
-    private static ulong ValidatePointCloud(string path, string fileName, long fileLength)
+    private static async Task<DatasetSpatialMetadata?> ReadGeoJsonSpatialMetadataAsync(
+        string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using var document = await JsonDocument.ParseAsync(stream,
+            new JsonDocumentOptions { MaxDepth = 128 }, cancellationToken);
+        var root = document.RootElement;
+        var bounds = new CoordinateBounds();
+        if (root.TryGetProperty("features", out var features))
+        {
+            foreach (var feature in features.EnumerateArray())
+            {
+                if (!feature.TryGetProperty("geometry", out var geometry)
+                    || geometry.ValueKind != JsonValueKind.Object) continue;
+                AccumulateGeometry(geometry, bounds);
+            }
+        }
+        if (!bounds.HasCoordinates) return null;
+
+        var crs = root.TryGetProperty("crs", out var legacyCrs)
+            ? "Legacy GeoJSON CRS declaration: " + legacyCrs.ToString()
+            : "OGC:CRS84 (RFC 7946 longitude/latitude)";
+        return new DatasetSpatialMetadata(crs, "degrees", bounds.MinX, bounds.MinY,
+            bounds.MaxX, bounds.MaxY, bounds.HasZ ? bounds.MinZ : null,
+            bounds.HasZ ? bounds.MaxZ : null, "Feature geometry extent");
+    }
+
+    private static void AccumulateGeometry(JsonElement geometry, CoordinateBounds bounds)
+    {
+        if (geometry.TryGetProperty("coordinates", out var coordinates))
+            AccumulateCoordinates(coordinates, bounds);
+        if (geometry.TryGetProperty("geometries", out var geometries)
+            && geometries.ValueKind == JsonValueKind.Array)
+            foreach (var child in geometries.EnumerateArray())
+                if (child.ValueKind == JsonValueKind.Object) AccumulateGeometry(child, bounds);
+    }
+
+    private static void AccumulateCoordinates(JsonElement element, CoordinateBounds bounds)
+    {
+        if (element.ValueKind != JsonValueKind.Array) return;
+        if (element.GetArrayLength() >= 2
+            && element[0].ValueKind == JsonValueKind.Number
+            && element[1].ValueKind == JsonValueKind.Number)
+        {
+            var x = element[0].GetDouble();
+            var y = element[1].GetDouble();
+            if (!double.IsFinite(x) || !double.IsFinite(y)) return;
+            double? z = element.GetArrayLength() >= 3 && element[2].ValueKind == JsonValueKind.Number
+                ? element[2].GetDouble() : null;
+            bounds.Add(x, y, z);
+            return;
+        }
+        foreach (var child in element.EnumerateArray())
+            AccumulateCoordinates(child, bounds);
+    }
+
+    private sealed class CoordinateBounds
+    {
+        public bool HasCoordinates { get; private set; }
+        public bool HasZ { get; private set; }
+        public double MinX { get; private set; } = double.PositiveInfinity;
+        public double MinY { get; private set; } = double.PositiveInfinity;
+        public double MaxX { get; private set; } = double.NegativeInfinity;
+        public double MaxY { get; private set; } = double.NegativeInfinity;
+        public double MinZ { get; private set; } = double.PositiveInfinity;
+        public double MaxZ { get; private set; } = double.NegativeInfinity;
+
+        public void Add(double x, double y, double? z)
+        {
+            HasCoordinates = true;
+            MinX = Math.Min(MinX, x); MinY = Math.Min(MinY, y);
+            MaxX = Math.Max(MaxX, x); MaxY = Math.Max(MaxY, y);
+            if (z.HasValue && double.IsFinite(z.Value))
+            {
+                HasZ = true;
+                MinZ = Math.Min(MinZ, z.Value); MaxZ = Math.Max(MaxZ, z.Value);
+            }
+        }
+    }
+
+    private static double ReadDouble(ReadOnlySpan<byte> bytes, int offset) =>
+        BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(bytes.Slice(offset, 8)));
+
+    private static string ReadLasCrsDescription(FileStream stream, ReadOnlySpan<byte> header,
+        ushort headerSize, long fileLength)
+    {
+        var pointDataOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[96..100]);
+        var variableRecordCount = BinaryPrimitives.ReadUInt32LittleEndian(header[100..104]);
+        if (pointDataOffset <= headerSize || pointDataOffset > fileLength) return "Not declared in LAS header VLRs";
+        stream.Position = headerSize;
+        var maximumRecords = Math.Min(variableRecordCount, 100_000u);
+        var recordHeader = new byte[54];
+        for (uint index = 0; index < maximumRecords && stream.Position + 54 <= pointDataOffset; index++)
+        {
+            stream.ReadExactly(recordHeader);
+            var userId = System.Text.Encoding.ASCII.GetString(recordHeader, 2, 16).Trim('\0', ' ');
+            var recordId = BinaryPrimitives.ReadUInt16LittleEndian(recordHeader.AsSpan(18, 2));
+            var recordLength = BinaryPrimitives.ReadUInt16LittleEndian(recordHeader.AsSpan(20, 2));
+            if (stream.Position + recordLength > pointDataOffset || stream.Position + recordLength > fileLength) break;
+            if (userId.Equals("LASF_Projection", StringComparison.OrdinalIgnoreCase)
+                && recordId is 2111 or 2112 && recordLength > 0)
+            {
+                var payload = new byte[recordLength];
+                stream.ReadExactly(payload);
+                var text = System.Text.Encoding.UTF8.GetString(payload).Trim('\0', ' ', '\r', '\n');
+                return recordId == 2112 && !string.IsNullOrWhiteSpace(text)
+                    ? "LAS WKT CRS VLR: " + text[..Math.Min(text.Length, 240)]
+                    : "LAS GeoTIFF CRS VLR declared";
+            }
+            stream.Position += recordLength;
+        }
+        return "Not declared in LAS header VLRs";
+    }
+
+    private static (ulong PointCount, DatasetSpatialMetadata SpatialMetadata) InspectPointCloud(string path, string fileName, long fileLength)
     {
         Span<byte> header = stackalloc byte[375];
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -304,6 +422,16 @@ public sealed class GridSightDatasetCatalog
             throw new InvalidDataException("The file header does not indicate LAZ compression; use a .las extension.");
         if (!isCompressed && pointCount > (ulong)((fileLength - headerSize) / recordLength))
             throw new InvalidDataException("The LAS file is shorter than its declared point record count.");
-        return pointCount;
+
+        var maxX = ReadDouble(header, 179); var minX = ReadDouble(header, 187);
+        var maxY = ReadDouble(header, 195); var minY = ReadDouble(header, 203);
+        var maxZ = ReadDouble(header, 211); var minZ = ReadDouble(header, 219);
+        if (![minX, minY, maxX, maxY, minZ, maxZ].All(double.IsFinite)
+            || minX > maxX || minY > maxY || minZ > maxZ)
+            throw new InvalidDataException("The LAS/LAZ header contains invalid coordinate bounds.");
+        var crs = ReadLasCrsDescription(stream, header, headerSize, fileLength);
+        var spatial = new DatasetSpatialMetadata(crs, "LAS source coordinate units",
+            minX, minY, maxX, maxY, minZ, maxZ, "LAS header extent");
+        return (pointCount, spatial);
     }
 }
