@@ -61,12 +61,18 @@ public static class DatasetApiEndpoints
             }
         });
 
-        api.MapGet("/datasets", async (int? limit, GridSightApiRuntime runtime, HttpContext context) =>
+        api.MapGet("/datasets", async (
+            int? limit, string? datasetType, string? name,
+            GridSightApiRuntime runtime, HttpContext context) =>
         {
             var take = limit ?? 100;
             if (take is < 1 or > 500)
                 return Results.BadRequest(new { error = "Limit must be between 1 and 500." });
             var datasets = await runtime.Datasets.GetAllAsync(context.RequestAborted);
+            if (!string.IsNullOrWhiteSpace(datasetType))
+                datasets = datasets.Where(item => item.DatasetType.Equals(datasetType, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (!string.IsNullOrWhiteSpace(name))
+                datasets = datasets.Where(item => item.Name.Contains(name, StringComparison.OrdinalIgnoreCase)).ToArray();
             return Results.Ok(datasets.Take(take).Select(DatasetResponse.From));
         });
 
