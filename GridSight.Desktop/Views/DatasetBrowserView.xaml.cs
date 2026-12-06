@@ -352,7 +352,6 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             if (_client is null) throw new InvalidOperationException("Connect to the GridSight API first.");
             if (_corridor is null) throw new InvalidOperationException("Choose a Corridor dataset using Set as corridor.");
             if (_vegetation is null && _pointCloud is null) throw new InvalidOperationException("Choose a Vegetation or PointCloud dataset.");
-            _pointCloud = current;
             var request = new DatasetAnalysisRequest
             {
                 CorridorDatasetId = _corridor.Id,
@@ -454,6 +453,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
 
         try
         {
+            _pointCloud = current;
             var request = new DatasetAnalysisRequest
             {
                 CorridorDatasetId = _corridor.Id,
