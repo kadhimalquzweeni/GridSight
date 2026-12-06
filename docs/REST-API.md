@@ -53,7 +53,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | POST | `/api/v1/jobs` | Submit an analysis |
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
 | GET | `/api/v1/datasets?limit=100&datasetType=PointCloud&name=North` | Filter datasets by type/name and list versions |
-| GET | `/api/v1/datasets/{datasetId}/preview` | Retrieve spatial extent as a polygon and its CRS metadata |
+| GET | `/api/v1/datasets/{datasetId}/preview` | Retrieve spatial extent as a polygon and its CRS metadata |\n| GET | `/api/v1/datasets/{datasetId}/point-cloud-preview?maxPoints=100000` | Generate/download a bounded classification-coloured PLY preview from a registered LAS/LAZ dataset |
 | GET | `/api/v1/datasets/{datasetId}/versions` | Compare registered versions of a dataset |
 | GET | `/api/v1/datasets/{datasetId}/overlaps` | Compare coverage extents with other registered datasets |
 | GET | `/api/v1/datasets/{datasetId}` | Get dataset metadata |
@@ -157,6 +157,32 @@ $preview
 ~~~
 
 The preview returns a bounding polygon, coordinate reference system, horizontal units and bounds. For point clouds it is a coverage footprint, not a rendered sample of every LiDAR point. The response explicitly carries its CRS because projected LAS coordinates must not be treated as longitude/latitude GeoJSON.
+
+Generate a sampled native 3D point-cloud preview:
+
+~~~powershell
+$previewPath = Join-Path $env:TEMP "gridsight-preview.ply"
+Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/datasets/$($pointCloudDataset.id)/point-cloud-preview?maxPoints=100000" -Headers $headers -OutFile $previewPath
+~~~
+
+The preview endpoint accepts 1,000–250,000 points (default 100,000), reads LAS/LAZ in chunks and preserves source coordinates and classification in the PLY. The API caches the generated PLY by dataset ID and sample limit. LAZ support depends on the API's configured Python environment including the `lazrs` backend. The original uploaded dataset is not modified.
+
+Repeat-survey jobs can be submitted using registered dataset IDs and survey dates:
+
+~~~powershell
+$comparison = @{
+    corridorDatasetId = $corridorDataset.id
+    baselinePointCloudDatasetId = $baselineDataset.id
+    pointCloudDatasetId = $currentDataset.id
+    baselineSurveyDate = "2025-01-01"
+    surveyDate = "2026-01-01"
+    confirmVerticalReferenceCompatibility = $true
+    bufferMeters = 25
+} | ConvertTo-Json -Depth 5
+$job = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/jobs" -Headers $headers -Body $comparison
+~~~
+
+The API requires matching declared horizontal CRS and units, both registered PointCloud dataset IDs, and a later current survey date. LAS headers do not reliably declare vertical units or datum. When these are unknown, `confirmVerticalReferenceCompatibility` must be true; set it only after independently confirming both surveys use the same vertical units and vertical reference. If vertical units are declared and differ, the request is rejected. The comparison reuses the existing ground-normalised grid-cell workflow and emits `vegetation_change_model.json` for the native 3D viewer. This is a user assertion, not automated verification of vertical compatibility.
 
 Compare survey versions:
 
