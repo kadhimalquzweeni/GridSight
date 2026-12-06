@@ -159,7 +159,7 @@ public static class ApiEndpoints
             try
             {
                 var geometry = request.Geometry.GetRawText();
-                var count = await spatialRepository.CountFeaturesIntersectingAsync(runId, geometry, context.RequestAborted);
+                var count = await spatialRepository.CountFeaturesIntersectingAsync(runId, geometry, request.ArtifactFileName, context.RequestAborted);
                 var features = await spatialRepository.GetFeaturesGeoJsonAsync(
                     runId, request.ArtifactFileName, geometry, request.Limit, context.RequestAborted);
                 return Results.Ok(new
