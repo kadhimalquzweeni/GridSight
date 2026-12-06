@@ -18,6 +18,7 @@ public sealed class PointCloudViewport : FrameworkElement
     private const double HitTolerance = 12;
     private readonly List<CloudPoint> _points = [];
     private readonly List<InspectableAsset> _assets = [];
+    private readonly List<List<CloudCoordinate>> _terrainLines = [];
     private readonly Dictionary<Color, Brush> _brushCache = [];
     private static readonly Brush BackgroundBrush = CreateFrozenBrush(Color.FromRgb(10, 17, 23));
     private static readonly Brush LabelBrush = CreateFrozenBrush(Color.FromRgb(177, 195, 205));
@@ -33,6 +34,7 @@ public sealed class PointCloudViewport : FrameworkElement
         CreateFrozenPen(Color.FromRgb(221, 126, 190), 2.0)
     ];
     private static readonly Pen SelectedPen = CreateFrozenPen(Color.FromRgb(255, 255, 255), 4);
+    private static readonly Pen TerrainPen = CreateFrozenPen(Color.FromRgb(83, 151, 137), 1.0);
     private double _centerX, _centerY, _centerZ, _extent = 1;
     private double _yaw = -0.65, _pitch = 0.55, _zoom = 1;
     private Vector _pan;
@@ -51,6 +53,7 @@ public sealed class PointCloudViewport : FrameworkElement
     public bool ShowVegetation { get; private set; } = true;
     public bool ShowSupports { get; private set; } = true;
     public bool ShowConductors { get; private set; } = true;
+    public bool ShowTerrain { get; private set; } = true;
     public event Action<AssetInspection?>? AssetSelected;
 
     public PointCloudViewport()
@@ -112,6 +115,73 @@ public sealed class PointCloudViewport : FrameworkElement
             _extent = Math.Max(1, Math.Max(maxX - minX, Math.Max(maxY - minY, maxZ - minZ)));
         }
         ResetView();
+    }
+
+    public void ClearTerrainModel()
+    {
+        _terrainLines.Clear();
+        InvalidateVisual();
+    }
+
+    public void LoadTerrainModel(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("The terrain model JSON file was not found.", path);
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var root = document.RootElement;
+        if (!root.TryGetProperty("model_type", out var modelType) ||
+            modelType.GetString() != "gridsight_terrain_surface")
+            throw new InvalidDataException("The file is not a supported GridSight terrain surface.");
+
+        var xs = root.GetProperty("x_coordinates").EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        var ys = root.GetProperty("y_coordinates").EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        var elevations = root.GetProperty("elevation_rows");
+        if (xs.Length == 0 || ys.Length == 0 || xs.Length > 80 || ys.Length > 80 ||
+            elevations.GetArrayLength() != ys.Length)
+            throw new InvalidDataException("The terrain grid dimensions are invalid or exceed the 80 x 80 viewer limit.");
+
+        var grid = new double?[ys.Length][];
+        var rowIndex = 0;
+        foreach (var row in elevations.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != xs.Length)
+                throw new InvalidDataException("Terrain elevation rows do not match the coordinate grid.");
+            grid[rowIndex++] = row.EnumerateArray()
+                .Select(value => value.ValueKind == JsonValueKind.Number ? value.GetDouble() : (double?)null)
+                .ToArray();
+        }
+
+        _terrainLines.Clear();
+        for (var row = 0; row < ys.Length; row++)
+        {
+            var horizontal = new List<CloudCoordinate>();
+            for (var column = 0; column < xs.Length; column++)
+            {
+                var z = grid[row][column];
+                if (z.HasValue) horizontal.Add(new CloudCoordinate(xs[column], ys[row], z.Value));
+                else
+                {
+                    if (horizontal.Count > 1) _terrainLines.Add(horizontal);
+                    horizontal = [];
+                }
+            }
+            if (horizontal.Count > 1) _terrainLines.Add(horizontal);
+        }
+        for (var column = 0; column < xs.Length; column++)
+        {
+            var vertical = new List<CloudCoordinate>();
+            for (var row = 0; row < ys.Length; row++)
+            {
+                var z = grid[row][column];
+                if (z.HasValue) vertical.Add(new CloudCoordinate(xs[column], ys[row], z.Value));
+                else
+                {
+                    if (vertical.Count > 1) _terrainLines.Add(vertical);
+                    vertical = [];
+                }
+            }
+            if (vertical.Count > 1) _terrainLines.Add(vertical);
+        }
+        InvalidateVisual();
     }
 
     public void ClearNetworkModel()
@@ -195,6 +265,7 @@ public sealed class PointCloudViewport : FrameworkElement
             case "vegetation": ShowVegetation = visible; break;
             case "supports": ShowSupports = visible; break;
             case "conductors": ShowConductors = visible; break;
+            case "terrain": ShowTerrain = visible; break;
         }
         InvalidateVisual();
     }
@@ -274,7 +345,7 @@ public sealed class PointCloudViewport : FrameworkElement
         base.OnRender(dc);
         dc.DrawRectangle(BackgroundBrush, null, new Rect(0, 0, ActualWidth, ActualHeight));
         DrawGrid(dc);
-        if (_points.Count == 0)
+        if (_points.Count == 0 && _terrainLines.Count == 0)
         {
             DrawLabel(dc, "Load a LAS / LAZ analysis to inspect its 3D point cloud.", 18, 18);
             return;
@@ -285,8 +356,16 @@ public sealed class PointCloudViewport : FrameworkElement
         var fit = Math.Min(Math.Max(ActualWidth - 100, 50), Math.Max(ActualHeight - 100, 50)) / _extent * _zoom;
         var cx = ActualWidth / 2 + _pan.X; var cy = ActualHeight / 2 + _pan.Y;
         var stride = _isInteracting ? Math.Max(1, (int)Math.Ceiling(_points.Count / (double)InteractivePointBudget)) : 1;
-        var renderedCount = 0;
+        if (ShowTerrain)
+        {
+            foreach (var line in _terrainLines)
+                for (var i = 1; i < line.Count; i++)
+                    dc.DrawLine(TerrainPen,
+                        Project(line[i - 1], cosYaw, sinYaw, cosPitch, fit, cx, cy),
+                        Project(line[i], cosYaw, sinYaw, cosPitch, fit, cx, cy));
+        }
 
+        var renderedCount = 0;
         for (var index = 0; index < _points.Count; index += stride)
         {
             var point = _points[index];
@@ -333,7 +412,7 @@ public sealed class PointCloudViewport : FrameworkElement
         }
 
         var detailLabel = stride > 1 ? $"{renderedCount:N0} preview points while moving • {_points.Count:N0} full detail on release" : $"{_points.Count:N0} points";
-        DrawLabel(dc, $"{detailLabel} • {_assets.Count:N0} inspectable assets • click an asset to inspect", 14, 14);
+        DrawLabel(dc, $"{detailLabel} • {_assets.Count:N0} inspectable assets • {_terrainLines.Count:N0} terrain mesh lines", 14, 14);
         DrawAxis(dc);
     }
 
