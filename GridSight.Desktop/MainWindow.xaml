@@ -45,6 +45,7 @@
                     <Button x:Name="PointCloudNavButton" Content="◉   3D point cloud" Style="{StaticResource NavButton}" Click="PointCloudNavButton_Click"/>
                     <Button x:Name="AnalysisNavButton" Content="＋   New analysis" Style="{StaticResource NavButton}" Click="AnalysisNavButton_Click"/>
                     <Button x:Name="HistoryNavButton" Content="◷   Analysis history" Style="{StaticResource NavButton}" Click="HistoryNavButton_Click"/>
+                    <Button x:Name="DatasetBrowserNavButton" Content="▤   Dataset browser" Style="{StaticResource NavButton}" Click="DatasetBrowserNavButton_Click"/>
                     <Button x:Name="TerminalNavButton" Content="⌘   PowerShell" Style="{StaticResource NavButton}" Click="TerminalNavButton_Click"/>
                     <Border Height="1" Background="#2B3B47" Margin="12,18,12,16"/>
                     <TextBlock Text="DATA &amp; OUTPUTS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
@@ -75,6 +76,7 @@
                 <views:AnalysisView x:Name="AnalysisView" Visibility="Collapsed"/>
                 <views:TerminalView x:Name="TerminalView" Visibility="Collapsed"/>
                 <views:HistoryView x:Name="HistoryView" Visibility="Collapsed"/>
+                <views:DatasetBrowserView x:Name="DatasetBrowserView" Visibility="Collapsed"/>
             </Grid>
         </Grid>
     </Grid>
