@@ -51,6 +51,23 @@ public sealed class GridSightDatasetApiClient : IDisposable
         await destination.FlushAsync(token);
     }
 
+    public async Task DownloadPointCloudPreviewAsync(Guid id, string destinationPath, int maximumPoints = 100_000, CancellationToken token = default)
+    {
+        if (maximumPoints is < 1_000 or > 250_000)
+            throw new ArgumentOutOfRangeException(nameof(maximumPoints), "Preview point limit must be between 1,000 and 250,000.");
+        var fullPath = Path.GetFullPath(destinationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using var response = await _http.GetAsync(
+            $"api/v1/datasets/{id}/point-cloud-preview?maxPoints={maximumPoints}",
+            HttpCompletionOption.ResponseHeadersRead, token);
+        await EnsureSuccessAsync(response, token);
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, 1024 * 1024, token);
+        await destination.FlushAsync(token);
+    }
+
     public async Task<DatasetPreviewDto> GetPreviewAsync(Guid id, CancellationToken token = default)
     {
         using var response = await _http.GetAsync($"api/v1/datasets/{id}/preview", token);
