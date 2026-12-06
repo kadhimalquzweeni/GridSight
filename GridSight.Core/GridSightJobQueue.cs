@@ -138,6 +138,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         if (!_jobs.TryGetValue(jobId, out var entry)) throw new KeyNotFoundException($"Job '{jobId}' was not found.");
         if (entry.State is not (GridSightJobState.Failed or GridSightJobState.Cancelled))
             throw new InvalidOperationException("Only failed or cancelled jobs can be retried.");
+        ReleaseOutput(entry);
         return await SubmitAsync(entry.Options, cancellationToken);
     }
 
@@ -247,6 +248,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                 entry.CompletedAtUtc = DateTimeOffset.UtcNow;
                 Publish(entry);
             }
+            ReleaseOutput(entry);
             entry.Cancellation.Dispose();
         }
         _shutdown.Dispose();
