@@ -35,6 +35,13 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private async void ConnectButton_Click(object sender, System.Windows.RoutedEventArgs e) => await ConnectAsync();
     private async void RefreshButton_Click(object sender, System.Windows.RoutedEventArgs e) => await RefreshAsync();
 
+    public async Task ActivateAsync()
+    {
+        if (_client is null && !string.IsNullOrWhiteSpace(ApiKeyBox.Password)) await ConnectAsync();
+        else if (_client is null) CatalogueStatusText.Text = "Enter the API key, then select Connect. The key can also be supplied through GRIDSIGHT_API_KEY.";
+        else await RefreshAsync();
+    }
+
     private async Task ConnectAsync()
     {
         try
