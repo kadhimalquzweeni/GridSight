@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Text.Json;
 using GridSight.Desktop.Controls;
 
 namespace GridSight.Desktop.Views;
@@ -30,6 +31,7 @@ public partial class PointCloudView : UserControl
             if (File.Exists(networkPath))
             {
                 PointCloudCanvas.LoadNetworkModel(networkPath);
+                RefreshAssetRegister();
                 PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets";
             }
             else
@@ -54,8 +56,10 @@ public partial class PointCloudView : UserControl
             return;
         }
 
+        if (AssetRegisterList.SelectedItem is not AssetInspection selected || selected.AssetId != asset.AssetId)
+            AssetRegisterList.SelectedItem = AssetRegisterList.Items.Cast<AssetInspection>().FirstOrDefault(item => item.AssetId == asset.AssetId);
         SelectionTitleText.Text = asset.AssetId;
-        SelectionTypeText.Text = asset.AssetType.Replace('_', ' ').ToUpperInvariant();
+        SelectionTypeText = asset.AssetType.Replace('_', ' ').ToUpperInvariant();
         SelectionDetailsText.Text = string.Join(Environment.NewLine,
             asset.Properties.Where(pair => !pair.Key.Equals("asset_id", StringComparison.OrdinalIgnoreCase)
                 && !pair.Key.Equals("vegetation_point_id", StringComparison.OrdinalIgnoreCase))
@@ -66,6 +70,58 @@ public partial class PointCloudView : UserControl
         string.Concat(value.Select((character, index) =>
             index > 0 && char.IsUpper(character) ? " " + character : character.ToString()));
 
+    private void RefreshAssetRegister(string? search = null)
+    {
+        var query = (search ?? AssetSearchBox.Text).Trim();
+        var assets = PointCloudCanvas.GetInspectableAssets();
+        AssetRegisterList.ItemsSource = string.IsNullOrWhiteSpace(query)
+            ? assets
+            : assets.Where(asset => asset.AssetId.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || asset.AssetType.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || asset.Properties.Any(property => property.Key.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || property.Value.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
+
+    private void AssetSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (AssetRegisterList is null || PointCloudCanvas is null) return;
+        RefreshAssetRegister(AssetSearchBox.Text);
+    }
+
+    private void AssetRegisterList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AssetRegisterList.SelectedItem is AssetInspection asset && asset.AssetId != PointCloudCanvas.SelectedAssetId)
+            PointCloudCanvas.SelectAsset(asset.AssetId);
+    }
+
+    private void ExportSelectedAsset_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = PointCloudCanvas.GetInspectableAssets()
+            .FirstOrDefault(asset => asset.AssetId == PointCloudCanvas.SelectedAssetId);
+        if (selected is null)
+        {
+            PointCloudStatusText.Text = "Select an asset before exporting its details.";
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export selected GridSight asset",
+            FileName = $"{selected.AssetId}.json",
+            Filter = "JSON file (*.json)|*.json"
+        };
+        if (dialog.ShowDialog() != true) return;
+        var export = new
+        {
+            selected.AssetId,
+            selected.AssetType,
+            Attributes = selected.Properties,
+            Notice = "Synthetic educational data only. Not an engineering or electrical safety assessment."
+        };
+        File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(export, new JsonSerializerOptions { WriteIndented = true }));
+        PointCloudStatusText.Text = $"Exported {selected.AssetId} to {dialog.FileName}";
+    }
+
     private void Layer_Changed(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox checkBox || checkBox.Tag is not string layer || PointCloudCanvas is null) return;
@@ -75,6 +131,7 @@ public partial class PointCloudView : UserControl
     private void ClearSelection_Click(object sender, RoutedEventArgs e)
     {
         PointCloudCanvas.ClearSelection();
+        AssetRegisterList.SelectedItem = null;
     }
 
     private void ResetView_Click(object sender, RoutedEventArgs e) => PointCloudCanvas.ResetView();
@@ -90,6 +147,7 @@ public partial class PointCloudView : UserControl
         try
         {
             PointCloudCanvas.LoadNetworkModel(dialog.FileName);
+            RefreshAssetRegister();
             PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets";
         }
         catch (Exception exception)

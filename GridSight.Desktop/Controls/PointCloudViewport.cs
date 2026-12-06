@@ -7,7 +7,10 @@ using System.Windows.Media;
 
 namespace GridSight.Desktop.Controls;
 
-public sealed record AssetInspection(string AssetId, string AssetType, IReadOnlyDictionary<string, string> Properties);
+public sealed record AssetInspection(string AssetId, string AssetType, IReadOnlyDictionary<string, string> Properties)
+{
+    public string DisplayName => $"{AssetType.Replace('_', ' ')}  •  {AssetId}";
+}
 
 public sealed class PointCloudViewport : FrameworkElement
 {
@@ -41,6 +44,9 @@ public sealed class PointCloudViewport : FrameworkElement
     public int PointCount => _points.Count;
     public int NetworkLineCount => _assets.Count(asset => asset.AssetType != "vegetation_observation");
     public int AssetCount => _assets.Count;
+    public string? SelectedAssetId => _selectedAssetId;
+    public IReadOnlyList<AssetInspection> GetInspectableAssets() => _assets
+        .Select(asset => new AssetInspection(asset.AssetId, asset.AssetType, asset.Properties)).ToArray();
     public bool ShowGround { get; private set; } = true;
     public bool ShowVegetation { get; private set; } = true;
     public bool ShowSupports { get; private set; } = true;
@@ -238,6 +244,15 @@ public sealed class PointCloudViewport : FrameworkElement
             if (bytes.Count > 4096) throw new InvalidDataException("The PLY header contains an excessively long line.");
         }
         return System.Text.Encoding.ASCII.GetString(bytes.ToArray());
+    }
+
+    public void SelectAsset(string assetId)
+    {
+        var asset = _assets.FirstOrDefault(item => item.AssetId.Equals(assetId, StringComparison.OrdinalIgnoreCase));
+        if (asset is null) return;
+        _selectedAssetId = asset.AssetId;
+        AssetSelected?.Invoke(new AssetInspection(asset.AssetId, asset.AssetType, asset.Properties));
+        InvalidateVisual();
     }
 
     public void ClearSelection()

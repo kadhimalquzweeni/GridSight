@@ -31,11 +31,18 @@
                         <CheckBox Content="Support structures" IsChecked="True" Foreground="#C2CDD6" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="supports"/>
                         <CheckBox Content="Conductor phases" IsChecked="True" Foreground="#5CCBDD" Margin="0,0,0,14" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="conductors"/>
                         <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,14"/>
+                        <TextBlock Text="ASSET REGISTER" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                        <TextBox x:Name="AssetSearchBox" Height="32" Padding="8,5" FontSize="11" ToolTip="Search asset ID, type or corridor" TextChanged="AssetSearchBox_TextChanged"/>
+                        <ListBox x:Name="AssetRegisterList" Height="170" Margin="0,8,0,14" Background="#101820" Foreground="#E8F0F4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" DisplayMemberPath="DisplayName" SelectionChanged="AssetRegisterList_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,14"/>
                         <TextBlock Text="SELECTED ASSET" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                         <TextBlock x:Name="SelectionTitleText" Text="Nothing selected" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="SelectionTypeText" Text="Click a support, conductor or vegetation observation in the viewer." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
                         <TextBlock x:Name="SelectionDetailsText" Text="Asset attributes will appear here." Foreground="#D7E1E7" FontSize="12" TextWrapping="Wrap"/>
-                        <Button Content="Clear selection" HorizontalAlignment="Left" Margin="0,14,0,0" Click="ClearSelection_Click"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Content="Clear selection" Click="ClearSelection_Click"/>
+                            <Button Content="Export selected" Margin="8,0,0,0" Click="ExportSelectedAsset_Click"/>
+                        </StackPanel>
                         <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,16,0,12"/>
                         <TextBlock Text="DISTANCE KEY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                         <TextBlock Text="● Under 5 m" Foreground="#EF5B53" Margin="0,0,0,5"/>
