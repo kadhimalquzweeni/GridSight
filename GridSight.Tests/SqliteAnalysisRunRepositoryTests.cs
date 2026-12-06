@@ -19,6 +19,11 @@ public sealed class SqliteAnalysisRunRepositoryTests
         Assert.Equal("Succeeded", stored.Status);
         Assert.Equal(0, stored.ExitCode);
         Assert.Equal("vegetation.geojson", stored.InputPath);
+        var detailed = await repository.GetRunAsync(runId);
+        Assert.NotNull(detailed);
+        Assert.Equal("Succeeded", detailed.Status);
+        var storedArtifacts = await repository.GetArtifactsAsync(runId);
+        Assert.Equal("summary.csv", Assert.Single(storedArtifacts).FileName);
         try { Directory.Delete(Path.GetDirectoryName(databasePath)!, recursive: true); }
         catch (IOException) { /* SQLite may retain a pooled connection briefly. */ }
     }
