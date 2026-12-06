@@ -23,6 +23,39 @@
                                     <Button Content="Browse…" x:Name="BrowseInputButton" DockPanel.Dock="Right"/>
                                     <TextBox x:Name="InputPathBox" Text="sample-data/vegetation.geojson"/>
                                 </DockPanel>
+                                <Border x:Name="RepeatSurveyPanel" Background="#14232C" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,17" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="REPEAT-SURVEY COMPARISON" FontSize="11" FontWeight="Bold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Baseline LAS / LAZ survey" FontSize="12" Margin="0,0,0,6"/>
+                                        <DockPanel Margin="0,0,0,10">
+                                            <Button x:Name="BrowseBaselineButton" Content="Browse…" DockPanel.Dock="Right"/>
+                                            <TextBox x:Name="BaselinePointCloudPathBox"/>
+                                        </DockPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Baseline date (YYYY-MM-DD)" FontSize="11" Margin="0,0,0,5"/>
+                                                <TextBox x:Name="BaselineSurveyDateBox" Text="2025-01-01"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                <TextBlock Text="Current date (YYYY-MM-DD)" FontSize="11" Margin="0,0,0,5"/>
+                                                <TextBox x:Name="SurveyDateBox" Text="2026-01-01"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,10,0,0">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Grid cell (metres)" FontSize="11" Margin="0,0,0,5"/>
+                                                <TextBox x:Name="ChangeCellSizeBox" Text="2"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                <TextBlock Text="Height threshold (source Z units)" FontSize="11" Margin="0,0,0,5"/>
+                                                <TextBox x:Name="ChangeHeightThresholdBox" Text="0.5"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Cells are compared only where both surveys contain ground returns. This is a spatial change indicator, not individual-tree tracking." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
                                 <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,17"/>
                                 <TextBlock Text="PROCESSING PARAMETERS" FontSize="11" FontWeight="Bold" Margin="0,0,0,14"/>
                                 <Grid>
