@@ -51,12 +51,16 @@ public sealed class MapViewport : FrameworkElement
         InvalidateVisual();
     }
 
-    public void AddGeoJsonLayer(string name, string path, Color stroke, Color fill, bool visible = true)
+    public void AddGeoJsonLayer(string name, string path, Color stroke, Color fill, bool visible = true, int maximumFeatures = 20000)
     {
         if (!File.Exists(path))
             throw new FileNotFoundException("GeoJSON layer was not found.", path);
 
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        if (maximumFeatures is < 1 or > 100000)
+            throw new ArgumentOutOfRangeException(nameof(maximumFeatures), "Map feature limit must be between 1 and 100,000.");
+
+        using var source = File.OpenRead(path);
+        using var document = JsonDocument.Parse(source);
         var root = document.RootElement;
         var features = new List<MapFeature>();
 
@@ -66,7 +70,10 @@ public sealed class MapViewport : FrameworkElement
             featureArray.ValueKind == JsonValueKind.Array)
         {
             foreach (var feature in featureArray.EnumerateArray())
+            {
+                if (features.Count >= maximumFeatures) break;
                 AddFeature(feature, features);
+            }
         }
         else if (root.TryGetProperty("type", out rootType) && rootType.GetString() == "Feature")
         {
