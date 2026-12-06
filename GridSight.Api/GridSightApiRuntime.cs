@@ -145,6 +145,38 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         var surveyDate = request.SurveyDate
             ?? currentDataset?.SurveyDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+        if (request.BaselinePointCloudDatasetId.HasValue || request.BaselinePointCloudPath is not null)
+        {
+            if (!request.BaselinePointCloudDatasetId.HasValue || !request.PointCloudDatasetId.HasValue
+                || baselineDataset is null || currentDataset is null)
+                throw new ArgumentException("API repeat-survey comparison requires registered baseline and current PointCloud dataset IDs.");
+            if (string.IsNullOrWhiteSpace(baselineSurveyDate) || string.IsNullOrWhiteSpace(surveyDate)
+                || !DateOnly.TryParseExact(baselineSurveyDate, "yyyy-MM-dd", out var baselineDate)
+                || !DateOnly.TryParseExact(surveyDate, "yyyy-MM-dd", out var currentDate)
+                || currentDate <= baselineDate)
+                throw new ArgumentException("Repeat-survey comparison requires valid survey dates, with the current survey later than the baseline.");
+            var baselineSpatial = baselineDataset.SpatialMetadata;
+            var currentSpatial = currentDataset.SpatialMetadata;
+            if (baselineSpatial is null || currentSpatial is null
+                || baselineSpatial.CoordinateReferenceSystem is not { } baselineCrs
+                || currentSpatial.CoordinateReferenceSystem is not { } currentCrs
+                || baselineCrs is "Unknown" or "Unspecified LAS CRS"
+                || currentCrs is "Unknown" or "Unspecified LAS CRS"
+                || !string.Equals(baselineCrs, currentCrs, StringComparison.Ordinal)
+                || !string.Equals(baselineSpatial.HorizontalUnits, currentSpatial.HorizontalUnits, StringComparison.Ordinal)
+                || baselineSpatial.HorizontalUnits is "Unspecified LAS source units" or "Unknown")
+                throw new ArgumentException("The selected surveys must have matching, declared horizontal CRS and units before comparison.");
+            var verticalUnitsKnown = !baselineSpatial.VerticalUnits.Contains("Not determined", StringComparison.OrdinalIgnoreCase)
+                && !currentSpatial.VerticalUnits.Contains("Not determined", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(baselineSpatial.VerticalUnits, "Unknown", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(currentSpatial.VerticalUnits, "Unknown", StringComparison.OrdinalIgnoreCase);
+            if (verticalUnitsKnown
+                && !string.Equals(baselineSpatial.VerticalUnits, currentSpatial.VerticalUnits, StringComparison.Ordinal))
+                throw new ArgumentException("The selected surveys declare different vertical units.");
+            if (!verticalUnitsKnown && !request.ConfirmVerticalReferenceCompatibility)
+                throw new ArgumentException("Vertical units and datum are not available from these LAS headers. Explicitly confirm that both surveys use the same vertical units and vertical reference before comparing.");
+        }
+
         var python = OperatingSystem.IsWindows()
             ? Path.Combine(_repositoryRoot!, ".venv", "Scripts", "python.exe")
             : Path.Combine(_repositoryRoot!, ".venv", "bin", "python");
