@@ -1,3 +1,4 @@
+import json
 import laspy
 import numpy as np
 import pytest
@@ -53,6 +54,11 @@ def test_build_terrain_model_writes_geotiff_profile_and_viewer_grid(tmp_path):
     assert result["profile_path"].is_file()
     assert result["viewer_path"].is_file()
     assert result["summary_path"].is_file()
+    viewer = json.loads(result["viewer_path"].read_text(encoding="utf-8"))
+    assert viewer["model_type"] == "gridsight_terrain_surface"
+    assert viewer["grid_rows"] == len(viewer["terrain_rows"])
+    assert viewer["grid_columns"] == len(viewer["terrain_rows"][0])
+    assert any(cell is not None and len(cell) == 3 for row in viewer["terrain_rows"] for cell in row)
     with rasterio.open(result["raster_path"]) as dataset:
         assert dataset.crs is not None
         assert dataset.width > 0
