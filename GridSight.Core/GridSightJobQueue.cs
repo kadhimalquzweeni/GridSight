@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using System.Text.Json;
 
 namespace GridSight.Core;
 
@@ -30,12 +31,12 @@ public sealed record GridSightJobResult(bool Succeeded, string? Error = null);
 /// </summary>
 public sealed class GridSightJobQueue : IAsyncDisposable
 {
-    private sealed class Entry(GridSightJobOptions options, string outputKey)
+    private sealed class Entry(GridSightJobOptions options, string outputKey, Guid? id = null, DateTimeOffset? submittedAtUtc = null)
     {
-        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Id { get; } = id ?? Guid.NewGuid();
         public GridSightJobOptions Options { get; } = options;
         public string OutputKey { get; } = outputKey;
-        public DateTimeOffset SubmittedAtUtc { get; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset SubmittedAtUtc { get; } = submittedAtUtc ?? DateTimeOffset.UtcNow;
         public DateTimeOffset? StartedAtUtc { get; set; }
         public DateTimeOffset? CompletedAtUtc { get; set; }
         public GridSightJobState State { get; set; } = GridSightJobState.Queued;
@@ -45,10 +46,14 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         public CancellationTokenSource Cancellation { get; } = new();
         public GridSightJobSnapshot Snapshot() => new(Id, SubmittedAtUtc, StartedAtUtc,
             CompletedAtUtc, State, ProgressPercent, Stage, Error);
+        public GridSightPersistedJob Persisted() => new(Id, SubmittedAtUtc, StartedAtUtc,
+            CompletedAtUtc, State.ToString(), ProgressPercent, Stage, Error,
+            JsonSerializer.Serialize(Options));
     }
 
     private readonly Channel<Entry> _channel;
     private readonly Func<GridSightJobOptions, IProgress<(int Percent, string Stage)>, CancellationToken, Task<GridSightJobResult>> _executor;
+    private readonly IGridSightJobRepository? _persistence;
     private readonly ConcurrentDictionary<Guid, Entry> _jobs = new();
     private readonly ConcurrentDictionary<string, Guid> _reservedOutputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Task[] _workers;
@@ -61,12 +66,14 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     public GridSightJobQueue(
         Func<GridSightJobOptions, IProgress<(int Percent, string Stage)>, CancellationToken, Task<GridSightJobResult>> executor,
         int maxConcurrentJobs = 1,
-        int maxQueuedJobs = 50)
+        int maxQueuedJobs = 50,
+        IGridSightJobRepository? persistence = null)
     {
         ArgumentNullException.ThrowIfNull(executor);
         if (maxConcurrentJobs is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(maxConcurrentJobs));
         if (maxQueuedJobs is < 1 or > 1000) throw new ArgumentOutOfRangeException(nameof(maxQueuedJobs));
         _executor = executor;
+        _persistence = persistence;
         _channel = Channel.CreateBounded<Entry>(new BoundedChannelOptions(maxQueuedJobs)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -74,6 +81,49 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             SingleReader = maxConcurrentJobs == 1
         });
         _workers = Enumerable.Range(0, maxConcurrentJobs).Select(_ => Task.Run(WorkerAsync)).ToArray();
+    }
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_persistence is null) return;
+        await _persistence.MarkInterruptedJobsAsync(DateTimeOffset.UtcNow, cancellationToken);
+        var persistedJobs = await _persistence.GetJobsAsync(cancellationToken: cancellationToken);
+        foreach (var persisted in persistedJobs.OrderBy(job => job.SubmittedAtUtc))
+        {
+            if (!Enum.TryParse<GridSightJobState>(persisted.State, true, out var state)) continue;
+            GridSightJobOptions options;
+            try { options = persisted.DeserializeOptions(); }
+            catch (Exception) { continue; }
+
+            var outputKey = Path.GetFullPath(options.OutputDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var entry = new Entry(options, outputKey, persisted.Id, persisted.SubmittedAtUtc)
+            {
+                StartedAtUtc = persisted.StartedAtUtc,
+                CompletedAtUtc = persisted.CompletedAtUtc,
+                State = state,
+                ProgressPercent = persisted.ProgressPercent,
+                Stage = persisted.Stage,
+                Error = persisted.Error
+            };
+            _jobs.TryAdd(entry.Id, entry);
+            if (state != GridSightJobState.Queued) continue;
+            if (!_reservedOutputs.TryAdd(outputKey, entry.Id))
+            {
+                entry.State = GridSightJobState.Failed;
+                entry.CompletedAtUtc = DateTimeOffset.UtcNow;
+                entry.Stage = "Recovery conflict";
+                entry.Error = "Another queued job already reserves this output directory.";
+                await PersistAsync(entry, cancellationToken);
+                continue;
+            }
+            try { await _channel.Writer.WriteAsync(entry, cancellationToken); }
+            catch
+            {
+                _reservedOutputs.TryRemove(outputKey, out _);
+                throw;
+            }
+        }
     }
 
     public IReadOnlyList<GridSightJobSnapshot> GetJobs()
@@ -101,6 +151,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         try
         {
             await _channel.Writer.WriteAsync(entry, cancellationToken);
+            await PersistAsync(entry, cancellationToken);
             Publish(entry);
             return entry.Id;
         }
@@ -111,6 +162,14 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             entry.Cancellation.Dispose();
             throw;
         }
+    }
+
+    public async Task<bool> CancelAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var cancelled = Cancel(jobId);
+        if (!cancelled || !_jobs.TryGetValue(jobId, out var entry)) return cancelled;
+        await PersistAsync(entry, cancellationToken);
+        return true;
     }
 
     public bool Cancel(Guid jobId)
@@ -159,6 +218,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                     entry.StartedAtUtc = DateTimeOffset.UtcNow;
                     entry.Stage = "Starting";
                 }
+                await PersistAsync(entry, _shutdown.Token);
                 Publish(entry);
 
                 var progress = new Progress<(int Percent, string Stage)>(value =>
@@ -207,12 +267,18 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                 {
                     ReleaseOutput(entry);
                     Publish(entry);
+                    try { await PersistAsync(entry, CancellationToken.None); }
+                    catch { /* Preserve worker availability; the next startup marks stale Running jobs interrupted. */ }
                     entry.Cancellation.Dispose();
                 }
             }
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
     }
+
+
+    private Task PersistAsync(Entry entry, CancellationToken cancellationToken = default)
+        => _persistence?.SaveJobAsync(entry.Persisted(), cancellationToken) ?? Task.CompletedTask;
 
     private void ReleaseOutput(Entry entry) => _reservedOutputs.TryRemove(entry.OutputKey, out _);
 
@@ -234,21 +300,22 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         _disposed = true;
         _channel.Writer.TryComplete();
         foreach (var entry in _jobs.Values)
-            if (entry.State is GridSightJobState.Queued or GridSightJobState.Running)
+            if (entry.State == GridSightJobState.Running)
                 entry.Cancellation.Cancel();
         _shutdown.Cancel();
         try { await Task.WhenAll(_workers); }
         catch (OperationCanceledException) { }
         foreach (var entry in _jobs.Values)
         {
-            if (entry.State is GridSightJobState.Queued or GridSightJobState.Running)
+            if (entry.State == GridSightJobState.Running)
             {
                 entry.State = GridSightJobState.Cancelled;
                 entry.Stage = "Cancelled during application shutdown";
                 entry.CompletedAtUtc = DateTimeOffset.UtcNow;
+                await PersistAsync(entry);
                 Publish(entry);
             }
-            ReleaseOutput(entry);
+            if (entry.State != GridSightJobState.Queued) ReleaseOutput(entry);
             entry.Cancellation.Dispose();
         }
         _shutdown.Dispose();
