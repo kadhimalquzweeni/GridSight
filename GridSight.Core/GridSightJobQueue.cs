@@ -248,8 +248,8 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                         checkpoint = nextStage != entry.Stage || nextPercent >= entry.ProgressPercent + 5;
                         entry.ProgressPercent = nextPercent;
                         entry.Stage = nextStage;
+                        if (checkpoint) QueueProgressPersistence(entry);
                     }
-                    if (checkpoint) QueueProgressPersistence(entry);
                     Publish(entry);
                 });
 
@@ -315,10 +315,9 @@ public sealed class GridSightJobQueue : IAsyncDisposable
 
     private void QueueProgressPersistence(Entry entry)
     {
-        lock (_sync)
-            entry.PendingPersistence = entry.PendingPersistence.ContinueWith(
-                _ => PersistProgressAsync(entry), CancellationToken.None,
-                TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+        entry.PendingPersistence = entry.PendingPersistence.ContinueWith(
+            _ => PersistProgressAsync(entry), CancellationToken.None,
+            TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
     }
 
     private async Task PersistProgressAsync(Entry entry)
