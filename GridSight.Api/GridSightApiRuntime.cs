@@ -73,6 +73,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         var previewDirectory = Path.Combine(OutputRoot, "dataset-previews");
         Directory.CreateDirectory(previewDirectory);
         var previewPath = Path.Combine(previewDirectory, dataset.Id.ToString("N") + "-" + maximumPoints.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".ply");
+        var temporaryPreviewPath = previewPath + ".tmp";
 
         await _previewGate.WaitAsync(cancellationToken);
         Process? previewProcess = null;
@@ -99,7 +100,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             start.ArgumentList.Add("-c");
             start.ArgumentList.Add(previewCommand);
             start.ArgumentList.Add(sourcePath);
-            start.ArgumentList.Add(previewPath);
+            start.ArgumentList.Add(temporaryPreviewPath);
             start.ArgumentList.Add(maximumPoints.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             previewProcess = new Process { StartInfo = start };
@@ -109,21 +110,27 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             await previewProcess.WaitForExitAsync(cancellationToken);
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-            if (previewProcess.ExitCode != 0 || !File.Exists(previewPath))
+            if (previewProcess.ExitCode != 0 || !File.Exists(temporaryPreviewPath))
             {
-                try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
+                try { if (File.Exists(temporaryPreviewPath)) File.Delete(temporaryPreviewPath); } catch (IOException) { }
                 var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
                 throw new InvalidOperationException("Python could not create the point-cloud preview. " + detail.Trim());
             }
+            File.Move(temporaryPreviewPath, previewPath, overwrite: true);
             return previewPath;
         }
         catch (OperationCanceledException)
         {
             if (previewProcess is { HasExited: false })
             {
-                try { previewProcess.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                try
+                {
+                    previewProcess.Kill(entireProcessTree: true);
+                    await previewProcess.WaitForExitAsync(CancellationToken.None);
+                }
+                catch (InvalidOperationException) { }
             }
-            try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
+            try { if (File.Exists(temporaryPreviewPath)) File.Delete(temporaryPreviewPath); } catch (IOException) { }
             throw;
         }
         finally
