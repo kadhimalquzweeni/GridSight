@@ -151,15 +151,15 @@ public sealed class GridSightDatasetCatalog
             if (declaredLength.HasValue && declaredLength.Value != totalBytes)
                 throw new InvalidDataException("The uploaded byte count does not match the Content-Length header.");
 
-            var featureCount = type == "PointCloud"
-                ? (long?)null
+            var vectorInspection = type == "PointCloud"
+                ? ((long FeatureCount, DatasetSpatialMetadata? SpatialMetadata)?)null
                 : await ValidateGeoJsonAsync(stagingPath, cancellationToken);
             var pointCloudInspection = type == "PointCloud"
                 ? InspectPointCloud(stagingPath, safeFileName, totalBytes)
                 : ((ulong PointCount, DatasetSpatialMetadata SpatialMetadata)?)null;
+            var featureCount = vectorInspection?.FeatureCount;
             var pointCount = pointCloudInspection?.PointCount;
-            var spatialMetadata = pointCloudInspection?.SpatialMetadata
-                ?? await ReadGeoJsonSpatialMetadataAsync(stagingPath, cancellationToken);
+            var spatialMetadata = pointCloudInspection?.SpatialMetadata ?? vectorInspection?.SpatialMetadata;
 
             Directory.CreateDirectory(datasetDirectory);
             var finalPath = Path.Combine(datasetDirectory, safeFileName);
@@ -243,7 +243,8 @@ public sealed class GridSightDatasetCatalog
         return fileName;
     }
 
-    private static async Task<long> ValidateGeoJsonAsync(string path, CancellationToken cancellationToken)
+    private static async Task<(long FeatureCount, DatasetSpatialMetadata? SpatialMetadata)> ValidateGeoJsonAsync(
+        string path, CancellationToken cancellationToken)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -259,6 +260,7 @@ public sealed class GridSightDatasetCatalog
             throw new InvalidDataException("GeoJSON must be a FeatureCollection containing a features array.");
 
         long count = 0;
+        var bounds = new CoordinateBounds();
         foreach (var feature in features.EnumerateArray())
         {
             if (feature.ValueKind != JsonValueKind.Object
@@ -273,39 +275,21 @@ public sealed class GridSightDatasetCatalog
                         || !new[] { "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection" }
                             .Contains(geometryType.GetString(), StringComparer.Ordinal))))
                 throw new InvalidDataException($"GeoJSON feature {count} is not a valid Feature with a geometry object or null geometry.");
+            if (geometry.ValueKind == JsonValueKind.Object) AccumulateGeometry(geometry, bounds);
             count++;
         }
-        return count;
-    }
 
-    private static async Task<DatasetSpatialMetadata?> ReadGeoJsonSpatialMetadataAsync(
-        string path, CancellationToken cancellationToken)
-    {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var document = await JsonDocument.ParseAsync(stream,
-            new JsonDocumentOptions { MaxDepth = 128 }, cancellationToken);
-        var root = document.RootElement;
-        var bounds = new CoordinateBounds();
-        if (root.TryGetProperty("features", out var features))
-        {
-            foreach (var feature in features.EnumerateArray())
-            {
-                if (!feature.TryGetProperty("geometry", out var geometry)
-                    || geometry.ValueKind != JsonValueKind.Object) continue;
-                AccumulateGeometry(geometry, bounds);
-            }
-        }
-        if (!bounds.HasCoordinates) return null;
-
+        if (!bounds.HasCoordinates) return (count, null);
         var hasLegacyCrs = root.TryGetProperty("crs", out var legacyCrs);
         var crs = hasLegacyCrs
             ? "Legacy GeoJSON CRS declaration: " + legacyCrs.ToString()
             : "OGC:CRS84 (RFC 7946 longitude/latitude)";
         var horizontalUnits = hasLegacyCrs ? "Unresolved legacy CRS units" : "degrees";
-        return new DatasetSpatialMetadata(crs, horizontalUnits, "Unspecified GeoJSON Z units", bounds.MinX, bounds.MinY,
-            bounds.MaxX, bounds.MaxY, bounds.HasZ ? bounds.MinZ : null,
-            bounds.HasZ ? bounds.MaxZ : null, "Feature geometry extent");
+        var spatial = new DatasetSpatialMetadata(crs, horizontalUnits, "Unspecified GeoJSON Z units",
+            bounds.MinX, bounds.MinY, bounds.MaxX, bounds.MaxY,
+            bounds.HasZ ? bounds.MinZ : null, bounds.HasZ ? bounds.MaxZ : null,
+            "Feature geometry extent");
+        return (count, spatial);
     }
 
     private static void AccumulateGeometry(JsonElement geometry, CoordinateBounds bounds)
