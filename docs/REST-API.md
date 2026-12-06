@@ -29,9 +29,10 @@ The API reads the same `config/gridsight.json` and database connection settings 
 | `GRIDSIGHT_REPOSITORY_ROOT` | Repository root if it cannot be discovered |
 | `GRIDSIGHT_CONFIG_PATH` | Alternate configuration file |
 | `GRIDSIGHT_API_INPUT_ROOT` | Directory from which request input paths may be selected; defaults to repository root |
-| `GRIDSIGHT_API_OUTPUT_ROOT` | Output directory; defaults to `data/api-output` |
+| `GRIDSIGHT_API_OUTPUT_ROOT` | Analysis output directory; defaults to `data/api-output` |
+| `GRIDSIGHT_API_DATASET_ROOT` | Uploaded dataset storage; defaults to `data/datasets` |
 
-Input paths may be absolute or relative to `GRIDSIGHT_API_INPUT_ROOT`, but must remain inside that directory. The API accepts corridor and vegetation GeoJSON, or LAS/LAZ point clouds. Files must already be accessible to the API host; this first API milestone does not upload large survey files over HTTP. The API chooses output directories itself and does not accept caller-supplied output paths or Python executable names.
+Input paths may be absolute or relative to `GRIDSIGHT_API_INPUT_ROOT`, but must remain inside that directory. Alternatively, upload a source dataset and submit its returned dataset ID. Uploaded files are stored beneath `GRIDSIGHT_API_DATASET_ROOT` and tracked in an atomic JSON catalogue. The API chooses output directories itself and does not accept caller-supplied output paths or Python executable names.
 
 ## Authentication
 
@@ -50,6 +51,10 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 |---|---|---|
 | GET | `/health` | Basic health and worker lease status |
 | POST | `/api/v1/jobs` | Submit an analysis |
+| POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
+| GET | `/api/v1/datasets` | List registered datasets and versions |
+| GET | `/api/v1/datasets/{datasetId}` | Get dataset metadata |
+| GET | `/api/v1/datasets/{datasetId}/content` | Download the original source file (supports HTTP range requests) |
 | GET | `/api/v1/jobs?limit=100` | List recent jobs |
 | GET | `/api/v1/jobs/{jobId}` | Get job state and progress |
 | POST | `/api/v1/jobs/{jobId}/cancel` | Request cancellation |
@@ -62,6 +67,72 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | POST | `/api/v1/runs/{runId}/features/query` | Query features intersecting a GeoJSON geometry |
 
 The API returns HTTP 202 Accepted for job submission and retry. Job states are `Queued`, `Running`, `Succeeded`, `Failed` and `Cancelled`. Feature endpoints require PostgreSQL/PostGIS; they return HTTP 501 when SQLite is configured. Feature query geometries must use WGS84 longitude/latitude (EPSG:4326).
+
+## Upload and manage survey datasets
+
+Uploads use a raw HTTP request body rather than multipart form binding. The API streams the request directly to a temporary file, computes a SHA-256 digest while copying, validates the file structure, then moves the source file into its managed dataset directory and updates the catalogue. Large LAS/LAZ files are not loaded into application memory.
+
+| Dataset type | Extensions | Maximum upload | Ingestion checks |
+|---|---|---:|---|
+| Corridor / Vegetation | .geojson, .json | 512 MiB | JSON FeatureCollection, features array and Feature geometry fields |
+| PointCloud | .las, .laz | 20 GiB | LASF signature, LAS version, header/record lengths, point format/count and compression-extension consistency |
+
+The catalogue records the original filename, display name, upload timestamp, optional survey date, version, byte size and SHA-256 hash. GeoJSON feature counts and LAS/LAZ point counts are recorded. Re-uploading the same dataset type and display name creates a new version; it does not overwrite earlier source files.
+
+These are file-structure checks, not a substitute for geospatial validation. The Python pipeline still performs its normal CRS, geometry and analysis validation when a job runs. LAS/LAZ coordinate reference systems and vertical units must be valid and understood before interpreting results.
+
+Upload a corridor:
+
+~~~powershell
+$uploadHeaders = @{
+    "X-GridSight-Api-Key" = $env:GRIDSIGHT_API_KEY
+    "X-GridSight-File-Name" = "corridor.geojson"
+    "X-GridSight-Dataset-Name" = "North corridor"
+}
+$corridorDataset = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/datasets/Corridor" -Headers $uploadHeaders -ContentType "application/octet-stream" -InFile ".\sample-data\corridor.geojson"
+~~~
+
+Upload a vegetation GeoJSON file:
+
+~~~powershell
+$vegetationHeaders = $uploadHeaders.Clone()
+$vegetationHeaders["X-GridSight-File-Name"] = "vegetation.geojson"
+$vegetationHeaders["X-GridSight-Dataset-Name"] = "North corridor vegetation"
+$vegetationDataset = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/datasets/Vegetation" -Headers $vegetationHeaders -ContentType "application/octet-stream" -InFile ".\sample-data\vegetation.geojson"
+~~~
+
+Upload a LiDAR survey with its survey date:
+
+~~~powershell
+$pointCloudHeaders = @{
+    "X-GridSight-Api-Key" = $env:GRIDSIGHT_API_KEY
+    "X-GridSight-File-Name" = "corridor_lidar_sample.las"
+    "X-GridSight-Dataset-Name" = "North corridor LiDAR"
+    "X-GridSight-Survey-Date" = "2026-12-01"
+}
+$pointCloudDataset = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/datasets/PointCloud" -Headers $pointCloudHeaders -ContentType "application/octet-stream" -InFile ".\sample-data\corridor_lidar_sample.las"
+~~~
+
+List datasets:
+
+~~~powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets" -Headers $headers
+~~~
+
+Each response includes a dataset ID, type, version, size, SHA-256 digest, upload date and optional survey date. Download an original file using GET /api/v1/datasets/{datasetId}/content. The endpoint supports HTTP range requests for compatible resumable-download clients.
+
+### Submit an analysis using dataset IDs
+
+~~~powershell
+$body = @{
+    corridorDatasetId = $corridorDataset.id
+    vegetationDatasetId = $vegetationDataset.id
+    bufferMeters = 25
+} | ConvertTo-Json -Depth 5
+$job = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/jobs" -Headers $headers -Body $body
+~~~
+
+For LiDAR analysis, supply pointCloudDatasetId instead of vegetationDatasetId. For repeat-survey analysis, supply baselinePointCloudDatasetId and pointCloudDatasetId. Survey dates are taken from dataset metadata unless explicitly overridden in the job request. Dataset IDs must refer to the expected dataset type.
 
 ## Submit a LiDAR analysis
 
@@ -134,8 +205,9 @@ This is single-worker coordination for one configured database, not a distribute
 
 ## Operational and safety boundaries
 
-- The API accepts file paths accessible to its host; it does not implement multipart upload in this milestone.
+- Dataset uploads are streamed as raw request bodies; reverse proxies and hosting infrastructure must also permit the intended upload size and duration.
 - The API key is a shared secret, not per-user identity, role-based access control or audit attribution.
 - Keep the API on loopback unless protected by HTTPS, network restrictions and a managed secret.
+- The dataset catalogue is stored as an atomic JSON file alongside uploaded source files; the analysis job and run history remain in SQLite or PostgreSQL. Back up both the database and dataset storage directory.
 - SQLite supports jobs, history and artifact retrieval. Spatial feature query endpoints require PostgreSQL/PostGIS.
 - Generated utility-network geometry, vegetation proximity and clearance values remain synthetic educational results. They are not certified engineering measurements and must not be used for real electrical safety or vegetation-management decisions.
