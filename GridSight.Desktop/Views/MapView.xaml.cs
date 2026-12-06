@@ -9,6 +9,7 @@ public partial class MapView : System.Windows.Controls.UserControl
     private const string CorridorLayerName = "Corridor";
     private const string ObservationLayerName = "Observations";
     private const string WorkPlanLayerName = "Vegetation work plan";
+    private bool _hasWorkPlanLayer;
 
     public MapView()
     {
@@ -20,6 +21,7 @@ public partial class MapView : System.Windows.Controls.UserControl
     public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null)
     {
         MapCanvas.ClearLayers();
+        _hasWorkPlanLayer = false;
         FeatureNameText.Text = "No feature selected";
         FeatureTypeText.Text = "Select a point, line or polygon on the map.";
         FeatureDetailsText.Text = "Click a map feature to inspect its attributes.";
@@ -78,6 +80,7 @@ public partial class MapView : System.Windows.Controls.UserControl
                     Color.FromRgb(229, 111, 91),
                     Color.FromArgb(48, 229, 111, 91));
                 loadedLayers.Add("vegetation work plan");
+                _hasWorkPlanLayer = true;
             }
             catch (Exception exception)
             {
@@ -125,6 +128,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         CorridorLayerButton.Opacity = corridorVisible ? 1d : 0.55d;
         ObservationLayerButton.Content = (observationsVisible ? "●" : "○") + "  Observations";
         ObservationLayerButton.Opacity = observationsVisible ? 1d : 0.55d;
+        WorkPlanLayerButton.IsEnabled = _hasWorkPlanLayer;
         WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";
         WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
     }
