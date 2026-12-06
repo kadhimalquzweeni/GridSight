@@ -187,7 +187,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     {
         var cancelled = Cancel(jobId);
         if (!cancelled || !_jobs.TryGetValue(jobId, out var entry)) return cancelled;
-        await PersistAsync(entry, cancellationToken);
+        await PersistAsync(entry, CancellationToken.None);
         return true;
     }
 
