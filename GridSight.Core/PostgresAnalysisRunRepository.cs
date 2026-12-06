@@ -3,7 +3,7 @@ using Npgsql;
 namespace GridSight.Core;
 
 /// <summary>PostgreSQL/PostGIS implementation for run history and spatial output features.</summary>
-public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpatialAnalysisRepository, IGridSightJobRepository, IAsyncDisposable
+public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAnalysisRunQueryRepository, ISpatialAnalysisRepository, IGridSightJobRepository, IAsyncDisposable
 {
     private readonly NpgsqlDataSource _dataSource;
     public PostgresAnalysisRunRepository(string connectionString)
@@ -327,5 +327,33 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         command.CommandText = "DELETE FROM application_worker_lease WHERE singleton_id=1 AND owner_id=@owner;";
         command.Parameters.AddWithValue("owner", ownerId);
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<AnalysisRun?> GetRunAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, started_at_utc, completed_at_utc, status, input_type, corridor_path, input_path, output_directory, buffer_meters, exit_code, standard_output, standard_error FROM analysis_runs WHERE id=@id;";
+        command.Parameters.AddWithValue("id", runId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+        return new AnalysisRun(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1),
+            reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3), reader.GetString(4),
+            reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetDouble(8),
+            reader.IsDBNull(9) ? null : reader.GetInt32(9), reader.GetString(10), reader.GetString(11));
+    }
+
+    public async Task<IReadOnlyList<AnalysisArtifact>> GetArtifactsAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        var artifacts = new List<AnalysisArtifact>();
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, analysis_run_id, file_name, relative_path, size_bytes, last_modified_utc FROM analysis_artifacts WHERE analysis_run_id=@runId ORDER BY file_name;";
+        command.Parameters.AddWithValue("runId", runId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            artifacts.Add(new AnalysisArtifact(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
+                reader.GetInt64(4), reader.GetFieldValue<DateTimeOffset>(5)));
+        return artifacts;
     }
 }
