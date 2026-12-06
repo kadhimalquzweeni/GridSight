@@ -54,6 +54,8 @@
                             <Button Content="Set as vegetation" Margin="0,0,6,6" Padding="9,5" Click="SetVegetation_Click"/>
                             <Button Content="Set as point cloud" Margin="0,0,6,6" Padding="9,5" Click="SetPointCloud_Click"/>
                             <Button Content="Clear assignments" Margin="0,0,6,6" Padding="9,5" Click="ClearAssignments_Click"/>
+                            <Button Content="Open selected 3D preview" Margin="0,0,6,6" Padding="9,5" Click="OpenPointCloudPreview_Click"/>
+                            <Button Content="Compare with previous survey" Margin="0,0,6,6" Padding="9,5" Click="ComparePreviousSurvey_Click"/>
                         </WrapPanel>
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="70"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -62,6 +64,12 @@
                             <TextBlock x:Name="AnalysisSelectionText" Grid.Column="3" Text="Corridor: none  •  Input: none" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="10,0,6,0" TextTrimming="CharacterEllipsis"/>
                             <Button Grid.Column="4" Content="Submit analysis" Padding="10,5" Click="SubmitAnalysis_Click"/>
                         </Grid>
+                        <DockPanel Margin="0,5,0,0">
+                            <CheckBox x:Name="ConfirmVerticalReferenceCheck"
+                                      Content="I confirm both surveys use the same vertical units and vertical datum"
+                                      Foreground="{StaticResource MutedBrush}" FontSize="10"
+                                      ToolTip="LAS headers do not reliably declare vertical units or datum. Only enable this when confirmed from survey metadata."/>
+                        </DockPanel>
                         <DockPanel Margin="0,8,0,0">
                             <TextBlock x:Name="CurrentJobText" Text="No API job submitted" Foreground="{StaticResource MutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
                             <Button x:Name="RefreshJobButton" DockPanel.Dock="Right" Content="Refresh job" Padding="8,3" Height="26" Click="RefreshJob_Click" IsEnabled="False"/>
