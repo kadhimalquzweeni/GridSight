@@ -287,6 +287,24 @@ Analysis submissions can use corridorDatasetId, vegetationDatasetId, pointCloudD
 
 The dataset catalogue and uploaded source files are stored separately from the SQLite/PostgreSQL job and run database. Back up both storage locations. Dataset uploads are raw request-body uploads; any reverse proxy in front of the API must allow the intended request size and duration.
 
+## Milestone 25: Geospatial dataset intelligence
+
+The dataset catalogue now extracts spatial coverage metadata during ingestion.
+
+For GeoJSON, GridSight walks coordinate arrays across all feature geometries and calculates the collection's X/Y bounds and optional Z range. GeoJSON without a legacy CRS declaration is identified as OGC:CRS84 longitude/latitude (RFC 7946); a legacy CRS declaration is preserved rather than silently transformed.
+
+For LAS/LAZ, GridSight reads the header's coordinate bounds and inspects projection VLRs. It recognises WKT CRS records and GeoTIFF key directories, resolving EPSG geographic/projected codes when present. Missing CRS declarations remain explicitly unknown. Horizontal coordinates retain their source units, and vertical units are not guessed from Z values.
+
+Dataset API responses expose this spatial metadata. New endpoints provide:
+- Filtered dataset browsing by type and name.
+- A bounding-polygon preview with its CRS and units.
+- Version history for datasets sharing a type and display name.
+- Bounding-extent overlap screening against other registered datasets.
+
+Overlap screening compares extents only when CRS and horizontal units are known and match. It reports intersection area and percentage of the smaller extent. It does not reproject datasets or establish that their actual features intersect. The preview is a footprint, not a complete visualisation of a point cloud or every GeoJSON feature. These metadata checks do not replace the Python pipeline's full geospatial validation.
+
+See [REST API documentation](docs/REST-API.md) for endpoint examples and limitations.
+
 ## Project layout
 
 ```text
@@ -372,6 +390,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 17. Persistent job management with startup recovery, interrupted-run reconciliation and isolated retries.
 18. ASP.NET Core REST API for authenticated job submission, status, cancellation, retry, run history, artifact downloads and PostGIS feature queries.
 19. Streamed GeoJSON/LAS/LAZ ingestion, file integrity checks, persistent dataset catalogue, survey versioning and reusable dataset IDs.
+20. Dataset spatial intelligence: coverage extents, CRS metadata, extent previews, version history and overlap screening.
 
 ## Milestone 13: Windows desktop GIS workspace
 
