@@ -41,7 +41,7 @@ public static class DatasetApiEndpoints
             }
             catch (DatasetUploadTooLargeException exception)
             {
-                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                return Results.Problem(exception.Message, statusCode: StatusCodes.Status413PayloadTooLarge);
             }
             catch (FileNotFoundException exception)
             {
@@ -54,6 +54,10 @@ public static class DatasetApiEndpoints
             catch (InvalidDataException exception)
             {
                 return Results.BadRequest(new { error = exception.Message });
+            }
+            catch (System.Text.Json.JsonException exception)
+            {
+                return Results.BadRequest(new { error = "Invalid GeoJSON: " + exception.Message });
             }
         });
 
