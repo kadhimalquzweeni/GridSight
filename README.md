@@ -257,7 +257,7 @@ GridSight/
 ├── GridSight.Cli/           # .NET command-line entry point
 ├── GridSight.Core/          # Reusable .NET services and persistence
 ├── GridSight.Tests/         # xUnit and PostGIS integration tests
-├── GridSight.slnx           # Primary Visual Studio solution (Desktop starts by default)\n├── GridSight.sln            # Traditional solution retained for compatibility
+├── GridSight.slnx           # Primary Visual Studio solution (Desktop starts by default)
 ├── src/gridsight_pipeline/  # Python geospatial engine
 ├── tests/                   # Python tests
 ├── config/                  # Shared application configuration
