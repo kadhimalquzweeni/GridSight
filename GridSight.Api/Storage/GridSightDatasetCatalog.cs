@@ -280,8 +280,9 @@ public sealed class GridSightDatasetCatalog
         var pointFormat = (byte)(header[104] & 0x3f);
         var recordLength = BinaryPrimitives.ReadUInt16LittleEndian(header[105..107]);
         var legacyPointCount = BinaryPrimitives.ReadUInt32LittleEndian(header[107..111]);
+        var minimumHeaderSize = minor >= 4 ? 375 : minor == 3 ? 235 : 227;
         var minimumRecordLengths = new ushort[] { 20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67 };
-        if (major != 1 || minor > 4 || headerSize < 227 || headerSize > fileLength
+        if (major != 1 || minor > 4 || headerSize < minimumHeaderSize || headerSize > fileLength
             || pointFormat > 10 || recordLength < minimumRecordLengths[pointFormat])
             throw new InvalidDataException("The LAS/LAZ header contains unsupported or inconsistent version, format or record-length values.");
 
