@@ -95,6 +95,46 @@ public sealed class GridSightDatasetCatalogTests
     }
 
     [Fact]
+    public async Task ExtractsProjectedEpsgFromLasGeoTiffKeys()
+    {
+        var root = CreateRoot();
+        try
+        {
+            const int headerSize = 227;
+            const int vlrHeaderSize = 54;
+            const int vlrPayloadSize = 16;
+            const int pointDataOffset = headerSize + vlrHeaderSize + vlrPayloadSize;
+            var bytes = new byte[pointDataOffset + 20];
+            Encoding.ASCII.GetBytes("LASF").CopyTo(bytes, 0);
+            bytes[24] = 1;
+            bytes[25] = 2;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(96, 4), pointDataOffset);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(100, 4), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(94, 2), headerSize);
+            bytes[104] = 0;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(105, 2), 20);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(107, 4), 1);
+
+            var vlr = bytes.AsSpan(headerSize, vlrHeaderSize);
+            Encoding.ASCII.GetBytes("LASF_Projection").CopyTo(vlr[2..18]);
+            BinaryPrimitives.WriteUInt16LittleEndian(vlr[18..20], 34735);
+            BinaryPrimitives.WriteUInt16LittleEndian(vlr[20..22], vlrPayloadSize);
+            var keys = bytes.AsSpan(headerSize + vlrHeaderSize, vlrPayloadSize);
+            BinaryPrimitives.WriteUInt16LittleEndian(keys[6..8], 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(keys[8..10], 3072);
+            BinaryPrimitives.WriteUInt16LittleEndian(keys[10..12], 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(keys[12..14], 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(keys[14..16], 32630);
+
+            var catalog = new GridSightDatasetCatalog(root);
+            var uploaded = await catalog.UploadAsync(new MemoryStream(bytes), "PointCloud",
+                "projected.las", null, null, bytes.Length);
+            Assert.Equal("EPSG:32630", uploaded.SpatialMetadata!.CoordinateReferenceSystem);
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
     public async Task RejectsLas14FilesWithLegacyShortHeaders()
     {
         var root = CreateRoot();
