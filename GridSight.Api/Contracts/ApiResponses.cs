@@ -54,10 +54,11 @@ public sealed record DatasetResponse(
     DateOnly? SurveyDate,
     int Version,
     long? FeatureCount,
-    ulong? PointCount)
+    ulong? PointCount,
+    DatasetSpatialMetadata? SpatialMetadata)
 {
     public static DatasetResponse From(GridSightDataset dataset) => new(
         dataset.Id, dataset.Name, dataset.DatasetType, dataset.FileName,
         dataset.SizeBytes, dataset.Sha256, dataset.UploadedAtUtc,
-        dataset.SurveyDate, dataset.Version, dataset.FeatureCount, dataset.PointCount);
+        dataset.SurveyDate, dataset.Version, dataset.FeatureCount, dataset.PointCount, dataset.SpatialMetadata);
 }
