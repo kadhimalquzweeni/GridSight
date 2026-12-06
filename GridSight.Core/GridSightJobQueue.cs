@@ -149,7 +149,11 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             {
                 lock (_sync)
                 {
-                    if (entry.State == GridSightJobState.Cancelled) continue;
+                    if (entry.State == GridSightJobState.Cancelled)
+                    {
+                        entry.Cancellation.Dispose();
+                        continue;
+                    }
                     entry.State = GridSightJobState.Running;
                     entry.StartedAtUtc = DateTimeOffset.UtcNow;
                     entry.Stage = "Starting";
@@ -214,7 +218,8 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     private void Publish(Entry entry)
     {
         var snapshot = entry.Snapshot();
-        JobChanged?.Invoke(this, snapshot);
+        try { JobChanged?.Invoke(this, snapshot); }
+        catch { /* A presentation subscriber must not terminate a worker. */ }
     }
 
     private void ThrowIfDisposed()
