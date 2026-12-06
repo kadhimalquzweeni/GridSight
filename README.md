@@ -269,7 +269,7 @@ GridSight/
 
 ## Milestone 17: Synthetic electrical network assets and 3D proximity
 
-The optional `--network-model` workflow generates an illustrative overhead network along the corridor using synthetic support structures and three conductor phases per span. Support elevations are sampled from nearby LAS class-2 ground returns; conductor spans use configurable support height, lateral phase offsets and a parabolic sag profile. The generated `network_model.json` stores the projected 3D coordinates for the native desktop viewer, while `network_assets.geojson` provides GIS features for PostGIS and map inspection.
+The optional `--network-model` workflow generates an illustrative overhead network along the corridor using synthetic support structures and three conductor phases per span. Support elevations are sampled from nearby LAS class-2 ground returns; conductor spans use configurable support height, lateral phase offsets and a parabolic sag profile. The generated `network_model.json` stores 3D coordinates in the source point-cloud CRS for alignment with the native desktop viewer, while `network_assets.geojson` provides GIS features in EPSG:4326 for PostGIS and map inspection.
 
 The workflow compares each matched vegetation return with sampled 3D conductor coordinates and writes `network_clearance_observations.geojson` and `network_clearance_summary.csv`. This is a nearest-sampled-point proximity estimate, not an exact engineering clearance calculation. Pole dimensions, conductor geometry, sag, phase layout and all distance bands are synthetic; outputs must never be used for real electrical safety or vegetation-management decisions.
 
@@ -329,3 +329,10 @@ The desktop workspace includes:
 - A native interactive map workspace with independently toggleable corridor and observation layers, mouse-wheel zoom, drag-to-pan, fit-to-data, and click-to-inspect GeoJSON attributes.\n- A native 3D LiDAR workspace that loads the sampled PLY preview, colours LAS classifications, and supports orbit, pan and zoom without requiring Open3D or an external map service.
 
 The Python reporting step also exports `corridor_preview.geojson` in EPSG:4326. This gives the desktop viewer a consistent WGS84 corridor layer even when the original corridor dataset uses a different CRS. The native viewer renders local vector data without requiring a third-party map service or internet connection. The safety disclaimer remains visible in the application: all results are illustrative and must not be used for real-world electrical safety or vegetation-clearance decisions.
+
+
+## Milestone 18: Interactive 3D asset inspection
+
+The native WPF 3D viewer loads support structures, conductor phases and individual vegetation observations alongside the sampled LAS/LAZ point cloud. Click a support, conductor span or vegetation observation to highlight it and inspect its attributes. The asset register can be searched by asset identifier, asset type, corridor and attribute values; selecting a register entry also highlights the corresponding 3D feature. Selected asset details can be exported as JSON.
+
+Independent layer controls show or hide ground returns, vegetation, support structures and conductor phases. Vegetation observations are coloured by illustrative nearest sampled-conductor distance bands (under 5 m, 5–10 m and 10 m or more). These bands are visual aids only and are not regulatory thresholds or electrical safety limits. All network geometry, elevations and proximity values remain synthetic educational data.
