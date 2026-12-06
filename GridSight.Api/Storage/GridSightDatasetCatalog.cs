@@ -80,9 +80,13 @@ public sealed class GridSightDatasetCatalog
     public string GetFilePath(GridSightDataset dataset)
     {
         ArgumentNullException.ThrowIfNull(dataset);
-        var path = Path.GetFullPath(Path.Combine(_root, dataset.RelativePath));
+        var relativePath = dataset.RelativePath.Replace('\\', Path.DirectorySeparatorChar)
+            .Replace('/', Path.DirectorySeparatorChar);
+        var path = Path.GetFullPath(Path.Combine(_root, relativePath));
         if (!IsWithinRoot(path)) throw new InvalidDataException("The dataset catalogue contains an invalid storage path.");
         if (!File.Exists(path)) throw new FileNotFoundException("The registered dataset file is missing from managed storage.", path);
+        if (new FileInfo(path).Length != dataset.SizeBytes)
+            throw new InvalidDataException("The registered dataset size no longer matches the uploaded file.");
         return path;
     }
 
@@ -250,7 +254,12 @@ public sealed class GridSightDatasetCatalog
                 || featureType.ValueKind != JsonValueKind.String
                 || featureType.GetString() != "Feature"
                 || !feature.TryGetProperty("geometry", out var geometry)
-                || geometry.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+                || geometry.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null)
+                || (geometry.ValueKind == JsonValueKind.Object
+                    && (!geometry.TryGetProperty("type", out var geometryType)
+                        || geometryType.ValueKind != JsonValueKind.String
+                        || !new[] { "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection" }
+                            .Contains(geometryType.GetString(), StringComparer.Ordinal))))
                 throw new InvalidDataException($"GeoJSON feature {count} is not a valid Feature with a geometry object or null geometry.");
             count++;
         }
@@ -271,8 +280,9 @@ public sealed class GridSightDatasetCatalog
         var pointFormat = (byte)(header[104] & 0x3f);
         var recordLength = BinaryPrimitives.ReadUInt16LittleEndian(header[105..107]);
         var legacyPointCount = BinaryPrimitives.ReadUInt32LittleEndian(header[107..111]);
+        var minimumRecordLengths = new ushort[] { 20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67 };
         if (major != 1 || minor > 4 || headerSize < 227 || headerSize > fileLength
-            || pointFormat > 10 || recordLength == 0)
+            || pointFormat > 10 || recordLength < minimumRecordLengths[pointFormat])
             throw new InvalidDataException("The LAS/LAZ header contains unsupported or inconsistent version, format or record-length values.");
 
         ulong pointCount = legacyPointCount;
