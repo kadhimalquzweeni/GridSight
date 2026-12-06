@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private bool _terminalCommandRunning;
     private string? _terminalCompletionSignalPath;
     private string? _latestOutputDirectory;
+    private string? _datasetPreviewOverridePath;
     private Mutex? _instanceMutex;
     private bool _ownsInstanceMutex;
     private bool _isClosing;
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
         TerminalView.TerminalCommandBox.KeyDown += TerminalCommandBox_KeyDown;
         HistoryView.RefreshHistoryButton.Click += RefreshHistory_Click;
         DatasetBrowserView.StatusChanged += (_, message) => DatabaseStatusText.Text = message;
+        DatasetBrowserView.PointCloudPreviewReady += OpenDatasetPointCloudPreview;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -415,6 +417,12 @@ public partial class MainWindow : Window
         LoadInteractiveMap(_latestOutputDirectory ?? configuredOutputDirectory);
     }
 
+    private void OpenDatasetPointCloudPreview(string path)
+    {
+        _datasetPreviewOverridePath = path;
+        PointCloudNavButton_Click(this, new RoutedEventArgs());
+    }
+
     private void PointCloudNavButton_Click(object sender, RoutedEventArgs e)
     {
         DashboardView.Visibility = Visibility.Collapsed;
@@ -425,6 +433,14 @@ public partial class MainWindow : Window
         PointCloudView.Visibility = Visibility.Visible;
         DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / LIDAR", "3D point-cloud viewer", "Inspect the sampled LAS/LAZ point cloud with classification colours and interactive 3D navigation.");
+        if (!string.IsNullOrWhiteSpace(_datasetPreviewOverridePath))
+        {
+            var previewPath = _datasetPreviewOverridePath;
+            _datasetPreviewOverridePath = null;
+            PointCloudView.LoadPreview(previewPath);
+            SetPageHeader("WORKSPACE / DATASET LIDAR", "Registered survey preview", "Inspect a sampled raw LAS/LAZ dataset and any loaded repeat-survey change overlay.");
+            return;
+        }
         var outputDirectory = _latestOutputDirectory;
         if (string.IsNullOrWhiteSpace(outputDirectory))
         {
