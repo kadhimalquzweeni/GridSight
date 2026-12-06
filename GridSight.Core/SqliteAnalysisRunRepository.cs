@@ -28,6 +28,7 @@ public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysis
                 FOREIGN KEY (analysis_run_id) REFERENCES analysis_runs(id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS ix_analysis_runs_started_at ON analysis_runs(started_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_analysis_runs_output_directory ON analysis_runs(output_directory);
             CREATE INDEX IF NOT EXISTS ix_analysis_artifacts_run ON analysis_artifacts(analysis_run_id);
             CREATE TABLE IF NOT EXISTS analysis_jobs (
                 id TEXT NOT NULL PRIMARY KEY, submitted_at_utc TEXT NOT NULL,
