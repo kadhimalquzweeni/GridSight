@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 
 namespace GridSight.Core;
 
 public sealed record PipelineRunResult(int ExitCode, string StandardOutput, string StandardError);
+public sealed record PipelineProgress(int Percent, string Stage, string Message, bool IsError = false);
 
 public sealed class PythonPipelineRunner(string workingDirectory)
 {
@@ -58,7 +60,10 @@ public sealed class PythonPipelineRunner(string workingDirectory)
         }
     }
 
-    public async Task<PipelineRunResult> RunAsync(GridSightJobOptions options, CancellationToken cancellationToken = default)
+    public Task<PipelineRunResult> RunAsync(GridSightJobOptions options, CancellationToken cancellationToken = default)
+        => RunAsync(options, null, cancellationToken);
+
+    public async Task<PipelineRunResult> RunAsync(GridSightJobOptions options, IProgress<PipelineProgress>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         var errors = options.Validate();
@@ -134,18 +139,59 @@ public sealed class PythonPipelineRunner(string workingDirectory)
             throw new InvalidOperationException($"Could not start '{options.PythonExecutable}'. Check Python is installed and available, or set PythonExecutable in the configuration.", exception);
         }
 
-        var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var standardOutput = new StringBuilder();
+        var standardError = new StringBuilder();
+        var outputTask = CaptureOutputAsync(process.StandardOutput, standardOutput, false, progress, cancellationToken);
+        var errorTask = CaptureOutputAsync(process.StandardError, standardError, true, progress, cancellationToken);
         try
         {
             await process.WaitForExitAsync(cancellationToken);
+            await Task.WhenAll(outputTask, errorTask);
         }
         catch (OperationCanceledException)
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
+            try { await Task.WhenAll(outputTask, errorTask); } catch (OperationCanceledException) { }
             throw;
         }
 
-        return new PipelineRunResult(process.ExitCode, await standardOutputTask, await standardErrorTask);
+        return new PipelineRunResult(process.ExitCode, standardOutput.ToString(), standardError.ToString());
     }
+    private static async Task CaptureOutputAsync(StreamReader reader, StringBuilder destination, bool isError,
+        IProgress<PipelineProgress>? progress, CancellationToken cancellationToken)
+    {
+        var stagePercent = isError ? 0 : 5;
+        var stage = isError ? "Python diagnostics" : "Starting pipeline";
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            destination.AppendLine(line);
+            if (isError)
+            {
+                progress?.Report(new PipelineProgress(stagePercent, stage, line, true));
+                continue;
+            }
+
+            var normalized = line.ToLowerInvariant();
+            (int Percent, string Stage)? match = normalized switch
+            {
+                var value when value.Contains("validat") => (12, "Validating inputs"),
+                var value when value.Contains("read") || value.Contains("load") => (22, "Reading geospatial data"),
+                var value when value.Contains("project") || value.Contains("crs") => (32, "Projecting spatial data"),
+                var value when value.Contains("buffer") || value.Contains("spatial join") => (45, "Running spatial analysis"),
+                var value when value.Contains("ground") || value.Contains("height") => (58, "Estimating vegetation heights"),
+                var value when value.Contains("network") || value.Contains("conductor") => (68, "Building network model"),
+                var value when value.Contains("terrain") || value.Contains("raster") => (76, "Modelling terrain"),
+                var value when value.Contains("change") || value.Contains("survey") => (83, "Comparing repeat surveys"),
+                var value when value.Contains("report") || value.Contains("export") || value.Contains("write") => (91, "Generating reports and outputs"),
+                _ => null
+            };
+            if (match is { } next && next.Percent >= stagePercent)
+            {
+                stagePercent = next.Percent;
+                stage = next.Stage;
+            }
+            progress?.Report(new PipelineProgress(stagePercent, stage, line));
+        }
+    }
+
 }
