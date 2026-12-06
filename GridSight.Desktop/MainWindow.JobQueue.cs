@@ -178,6 +178,29 @@ public partial class MainWindow
         });
     }
 
+    private void JobsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        var selected = AnalysisView.JobsGrid.SelectedItem as GridSightJobSnapshot;
+        AnalysisView.RetryJobButton.IsEnabled = selected?.State is GridSightJobState.Failed or GridSightJobState.Cancelled;
+    }
+
+    private async void RetryJob_Click(object sender, RoutedEventArgs e)
+    {
+        if (_jobQueue is null || AnalysisView.JobsGrid.SelectedItem is not GridSightJobSnapshot selected)
+            return;
+        try
+        {
+            var retryId = await _jobQueue.RetryAsync(selected.Id);
+            AppendConsole($"Queued retry {retryId} for failed job {selected.Id}");
+            AnalysisView.RunStatusText.Text = $"Retry queued: {retryId}";
+            JobsGridRefresh();
+        }
+        catch (Exception exception)
+        {
+            ShowError("Unable to retry analysis", exception);
+        }
+    }
+
     private void JobsGridRefresh()
     {
         if (_jobQueue is not null)
