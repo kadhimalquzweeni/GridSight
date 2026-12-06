@@ -24,6 +24,8 @@ public partial class MainWindow
     {
         try
         {
+            if (_workerLease?.IsHeld != true)
+                throw new InvalidOperationException("GridSight no longer owns the shared analysis worker lease. Restart the desktop application after checking that no other GridSight API or desktop worker is running.");
             var options = BuildJobOptions();
             var errors = options.Validate();
             if (errors.Count > 0)
