@@ -574,7 +574,12 @@ public partial class MainWindow : Window
 
     private async void TerminalCommandBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key != System.Windows.Input.Key.Enter) return;
+        // Enter inserts a new line in the script editor. Ctrl+Enter runs the full
+        // multi-line script; the Run Script button provides the same action.
+        if (e.Key != System.Windows.Input.Key.Enter ||
+            (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != System.Windows.Input.ModifierKeys.Control)
+            return;
+
         e.Handled = true;
         await RunTerminalCommand_ClickAsync();
     }
