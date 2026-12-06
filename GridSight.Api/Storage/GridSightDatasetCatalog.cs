@@ -292,7 +292,7 @@ public sealed class GridSightDatasetCatalog
         var crs = root.TryGetProperty("crs", out var legacyCrs)
             ? "Legacy GeoJSON CRS declaration: " + legacyCrs.ToString()
             : "OGC:CRS84 (RFC 7946 longitude/latitude)";
-        return new DatasetSpatialMetadata(crs, "degrees", bounds.MinX, bounds.MinY,
+        return new DatasetSpatialMetadata(crs, "degrees", "Unspecified GeoJSON Z units", bounds.MinX, bounds.MinY,
             bounds.MaxX, bounds.MaxY, bounds.HasZ ? bounds.MinZ : null,
             bounds.HasZ ? bounds.MaxZ : null, "Feature geometry extent");
     }
@@ -375,9 +375,25 @@ public sealed class GridSightDatasetCatalog
                 var payload = new byte[recordLength];
                 stream.ReadExactly(payload);
                 var text = System.Text.Encoding.UTF8.GetString(payload).Trim('\0', ' ', '\r', '\n');
-                return recordId == 2112 && !string.IsNullOrWhiteSpace(text)
-                    ? "LAS WKT CRS VLR: " + text[..Math.Min(text.Length, 240)]
-                    : "LAS GeoTIFF CRS VLR declared";
+                if (recordId == 2112 && !string.IsNullOrWhiteSpace(text))
+                    return "LAS WKT CRS VLR: " + text;
+                if (recordId == 2111 && !string.IsNullOrWhiteSpace(text))
+                    return "LAS CRS math transform VLR: " + text;
+                if (recordId == 34735 && payload.Length >= 8)
+                {
+                    var keyCount = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(6, 2));
+                    for (var keyIndex = 0; keyIndex < keyCount; keyIndex++)
+                    {
+                        var keyOffset = 8 + keyIndex * 8;
+                        if (keyOffset + 8 > payload.Length) break;
+                        var keyId = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(keyOffset, 2));
+                        var location = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(keyOffset + 2, 2));
+                        var value = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(keyOffset + 6, 2));
+                        if (location == 0 && value > 0 && (keyId == 2048 || keyId == 3072))
+                            return "EPSG:" + value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    return "LAS GeoTIFF CRS keys declared; EPSG authority not resolved";
+                }
             }
             stream.Position += recordLength;
         }
@@ -430,7 +446,7 @@ public sealed class GridSightDatasetCatalog
             || minX > maxX || minY > maxY || minZ > maxZ)
             throw new InvalidDataException("The LAS/LAZ header contains invalid coordinate bounds.");
         var crs = ReadLasCrsDescription(stream, header, headerSize, fileLength);
-        var spatial = new DatasetSpatialMetadata(crs, "LAS source coordinate units",
+        var spatial = new DatasetSpatialMetadata(crs, "LAS source coordinate units", "Not determined from LAS header",
             minX, minY, maxX, maxY, minZ, maxZ, "LAS header extent");
         return (pointCount, spatial);
     }
