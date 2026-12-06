@@ -203,6 +203,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             await _client.DownloadDatasetAsync(dataset.Id, temporaryPath);
             var layerName = $"{dataset.Name} v{dataset.Version} [{dataset.Id.ToString("N")[..8]}]";
             var corridor = dataset.DatasetType.Equals("Corridor", StringComparison.OrdinalIgnoreCase);
+            var previousFeatureCount = FeatureMapViewport.FeatureCount;
             FeatureMapViewport.AddGeoJsonLayer(layerName, temporaryPath,
                 corridor ? Color.FromRgb(57, 182, 165) : Color.FromRgb(214, 154, 80),
                 corridor ? Color.FromArgb(52, 57, 182, 165) : Color.FromArgb(48, 214, 154, 80),
@@ -211,7 +212,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             _mapLayerVisibility[layerName] = true;
             LoadedMapLayersList.Items.Add(new MapLayerEntry($"{dataset.Name} v{dataset.Version}", layerName, true));
             FeatureMapViewport.FitToData();
-            var shown = FeatureMapViewport.FeatureCount;
+            var shown = FeatureMapViewport.FeatureCount - previousFeatureCount;
             var total = dataset.FeatureCount;
             FeatureMapSelectionText.Text = total.HasValue && total.Value > shown
                 ? $"{shown:N0} features displayed (interactive limit); source contains {total.Value:N0}."
