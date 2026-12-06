@@ -161,6 +161,14 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         }
         catch
         {
+            lock (_sync)
+            {
+                entry.State = GridSightJobState.Cancelled;
+                entry.Stage = "Submission did not enter the queue";
+                entry.Error = "The job could not be enqueued.";
+                entry.CompletedAtUtc = DateTimeOffset.UtcNow;
+            }
+            try { await PersistAsync(entry, CancellationToken.None); } catch { }
             _jobs.TryRemove(entry.Id, out _);
             _reservedOutputs.TryRemove(outputKey, out _);
             entry.Cancellation.Dispose();
