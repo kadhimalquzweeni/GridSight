@@ -224,7 +224,7 @@ To run the PostGIS integration test locally, start Docker Compose and set `GRIDS
 
 ```text
 GridSight/
-├── GridSight.Desktop/       # WPF desktop GIS application and Views/
+├── GridSight.Desktop/       # WPF desktop GIS application, Views/ and Controls/
 ├── GridSight.Cli/           # .NET command-line entry point
 ├── GridSight.Core/          # Reusable .NET services and persistence
 ├── GridSight.Tests/         # xUnit and PostGIS integration tests
@@ -256,7 +256,7 @@ GridSight/
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and map/report preview.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.
 
 
 ## Milestone 13: Windows desktop GIS workspace
