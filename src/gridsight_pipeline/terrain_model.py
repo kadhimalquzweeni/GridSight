@@ -113,7 +113,7 @@ def _network_profile_attributes(
     assets = assets.to_crs(metric_crs)
     support_xy, support_z, support_names = [], [], []
     wire_xy, wire_z = [], []
-    for feature in assets.itertuples(index=False):
+    for _, feature in assets.iterrows():
         geometry = feature.geometry
         if geometry is None or geometry.is_empty or geometry.geom_type not in ("LineString", "MultiLineString"):
             continue
@@ -122,9 +122,8 @@ def _network_profile_attributes(
             coordinates = list(line.coords)
             if len(coordinates) < 2:
                 continue
-            properties = feature._asdict()
-            asset_id = str(properties.get("asset_id", ""))
-            asset_type = str(properties.get("asset_type", ""))
+            asset_id = str(feature.get("asset_id", ""))
+            asset_type = str(feature.get("asset_type", ""))
             if asset_type == "support_structure":
                 support_xy.append([coordinates[-1][0], coordinates[-1][1]])
                 support_z.append(float(coordinates[-1][2]) if len(coordinates[-1]) > 2 else np.nan)
