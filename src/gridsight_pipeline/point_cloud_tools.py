@@ -256,11 +256,11 @@ def create_desktop_preview(
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     header = (
-        "ply\\nformat binary_little_endian 1.0\\n"
-        f"element vertex {len(vertices)}\\n"
-        "property double x\\nproperty double y\\nproperty double z\\n"
-        "property uchar red\\nproperty uchar green\\nproperty uchar blue\\n"
-        "property uchar classification\\nend_header\\n"
+        "ply\nformat binary_little_endian 1.0\n"
+        f"element vertex {len(vertices)}\n"
+        "property double x\nproperty double y\nproperty double z\n"
+        "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+        "property uchar classification\nend_header\n"
     )
     with destination.open("wb") as stream:
         stream.write(header.encode("ascii"))
