@@ -7,7 +7,7 @@ namespace GridSight.Desktop.Views;
 public partial class MapView : System.Windows.Controls.UserControl
 {
     private const string CorridorLayerName = "Corridor";
-    private const string ObservationLayerName = "Observations";
+    private const string ObservationLayerName = "Observations";\n    private const string WorkPlanLayerName = "Vegetation work plan";
 
     public MapView()
     {
@@ -16,7 +16,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         Loaded += (_, _) => MapCanvas.FitToData();
     }
 
-    public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath)
+    public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null)
     {
         MapCanvas.ClearLayers();
         FeatureNameText.Text = "No feature selected";
@@ -67,13 +67,32 @@ public partial class MapView : System.Windows.Controls.UserControl
             errors.Add("No observation GeoJSON was found in the output directory.");
         }
 
+        if (!string.IsNullOrWhiteSpace(workPlanGeoJsonPath) && File.Exists(workPlanGeoJsonPath))
+        {
+            try
+            {
+                MapCanvas.AddGeoJsonLayer(
+                    WorkPlanLayerName,
+                    workPlanGeoJsonPath,
+                    Color.FromRgb(229, 111, 91),
+                    Color.FromArgb(48, 229, 111, 91));
+                loadedLayers.Add("vegetation work plan");
+            }
+            catch (Exception exception)
+            {
+                errors.Add("Vegetation work plan: " + exception.Message);
+            }
+        }
+
         MapCanvas.FitToData();
         UpdateLayerButtons();
         MapStatusText.Text = MapCanvas.FeatureCount.ToString() + " features loaded across " +
                              loadedLayers.Count.ToString() + " layers";
         MapSourceText.Text = "Corridor: " + corridorGeoJsonPath +
                              Environment.NewLine + "Observations: " +
-                             (observationsGeoJsonPath ?? "Not available");
+                             (observationsGeoJsonPath ?? "Not available") +
+                             Environment.NewLine + "Work plan: " +
+                             (workPlanGeoJsonPath ?? "Not available");
 
         if (errors.Count > 0)
             MapStatusText.Text += "  •  " + string.Join("  •  ", errors);
@@ -99,11 +118,11 @@ public partial class MapView : System.Windows.Controls.UserControl
     private void UpdateLayerButtons()
     {
         var corridorVisible = MapCanvas.IsLayerVisible(CorridorLayerName);
-        var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);
+        var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);\n        var workPlanVisible = MapCanvas.IsLayerVisible(WorkPlanLayerName);
         CorridorLayerButton.Content = (corridorVisible ? "●" : "○") + "  Corridor";
         CorridorLayerButton.Opacity = corridorVisible ? 1d : 0.55d;
         ObservationLayerButton.Content = (observationsVisible ? "●" : "○") + "  Observations";
-        ObservationLayerButton.Opacity = observationsVisible ? 1d : 0.55d;
+        ObservationLayerButton.Opacity = observationsVisible ? 1d : 0.55d;\n        WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";\n        WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
     }
 
     private void CorridorLayerButton_Click(object sender, RoutedEventArgs e)
@@ -118,7 +137,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         UpdateLayerButtons();
     }
 
-    private void FitButton_Click(object sender, RoutedEventArgs e) => MapCanvas.FitToData();
+    private void WorkPlanLayerButton_Click(object sender, RoutedEventArgs e)\n    {\n        MapCanvas.SetLayerVisibility(WorkPlanLayerName, !MapCanvas.IsLayerVisible(WorkPlanLayerName));\n        UpdateLayerButtons();\n    }\n\n    private void FitButton_Click(object sender, RoutedEventArgs e) => MapCanvas.FitToData();
     private void ZoomInButton_Click(object sender, RoutedEventArgs e) => MapCanvas.ZoomIn();
     private void ZoomOutButton_Click(object sender, RoutedEventArgs e) => MapCanvas.ZoomOut();
 }
