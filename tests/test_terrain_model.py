@@ -3,7 +3,7 @@ import laspy
 import numpy as np
 import pytest
 import rasterio
-from pyproj import Transformer
+from pyproj import CRS, Transformer
 
 from gridsight_pipeline.terrain_model import build_terrain_model
 
@@ -14,7 +14,7 @@ def create_ground_las(path):
     lat = [53.96, 53.96, 53.96, 53.96, 53.96, 53.96, 53.96003, 53.96003, 53.96003]
     x, y = transformer.transform(lon, lat)
     header = laspy.LasHeader(point_format=3, version="1.2")
-    header.add_crs("EPSG:32630")
+    header.add_crs(CRS.from_epsg(32630))
     header.scales = np.array([0.001, 0.001, 0.001])
     header.offsets = np.array([min(x), min(y), 0.0])
     cloud = laspy.LasData(header)
