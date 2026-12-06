@@ -9,6 +9,7 @@ namespace GridSight.Desktop.Views;
 public partial class DatasetBrowserView : System.Windows.Controls.UserControl
 {
     private readonly ObservableCollection<DatasetDto> _datasets = [];
+    private readonly List<DatasetDto> _allDatasets = [];
     private readonly ObservableCollection<DatasetDto> _versions = [];
     private readonly ObservableCollection<DatasetOverlapItemDto> _overlaps = [];
     private GridSightDatasetApiClient? _client;
@@ -71,7 +72,13 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             var type = (TypeFilterCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString();
             if (type == "All types") type = null;
             var selectedId = _selected?.Id;
-            var datasets = await _client.GetDatasetsAsync(type, NameFilterBox.Text.Trim());
+            var allDatasets = await _client.GetDatasetsAsync(null, null);
+            _allDatasets.Clear();
+            _allDatasets.AddRange(allDatasets);
+            var datasets = _allDatasets.Where(item =>
+                (string.IsNullOrWhiteSpace(type) || item.DatasetType.Equals(type, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrWhiteSpace(NameFilterBox.Text) || item.Name.Contains(NameFilterBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .ToArray();
             _datasets.Clear();
             foreach (var dataset in datasets) _datasets.Add(dataset);
             _selected = selectedId.HasValue ? _datasets.FirstOrDefault(d => d.Id == selectedId.Value) : null;
@@ -121,7 +128,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             {
                 CoverageCrsText.Text = spatial.CoordinateReferenceSystem;
                 var preview = await _client.GetPreviewAsync(dataset.Id);
-                var matching = _datasets.Where(item => item.SpatialMetadata is { } metadata
+                var matching = _allDatasets.Where(item => item.SpatialMetadata is { } metadata
                     && metadata.CoordinateReferenceSystem == preview.CoordinateReferenceSystem
                     && metadata.HorizontalUnits == preview.HorizontalUnits).ToArray();
                 var extents = matching.Select(item =>
