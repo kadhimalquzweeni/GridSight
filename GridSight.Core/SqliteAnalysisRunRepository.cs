@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using System.Globalization;
 namespace GridSight.Core;
-public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysisRunRepository
+public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysisRunRepository, IGridSightJobRepository
 {
     private readonly string _databasePath = Path.GetFullPath(databasePath);
     private SqliteConnection CreateConnection() => new(new SqliteConnectionStringBuilder
@@ -29,7 +29,14 @@ public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysis
             );
             CREATE INDEX IF NOT EXISTS ix_analysis_runs_started_at ON analysis_runs(started_at_utc DESC);
             CREATE INDEX IF NOT EXISTS ix_analysis_artifacts_run ON analysis_artifacts(analysis_run_id);
-            PRAGMA user_version = 1;
+            CREATE TABLE IF NOT EXISTS analysis_jobs (
+                id TEXT NOT NULL PRIMARY KEY, submitted_at_utc TEXT NOT NULL,
+                started_at_utc TEXT NULL, completed_at_utc TEXT NULL, state TEXT NOT NULL,
+                progress_percent INTEGER NOT NULL DEFAULT 0, stage TEXT NOT NULL,
+                error TEXT NULL, options_json TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_analysis_jobs_submitted ON analysis_jobs(submitted_at_utc DESC);
+            PRAGMA user_version = 2;
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -128,4 +135,66 @@ public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysis
         }
         return runs;
     }
+
+    public async Task SaveJobAsync(GridSightPersistedJob job, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO analysis_jobs (id, submitted_at_utc, started_at_utc, completed_at_utc,
+                state, progress_percent, stage, error, options_json)
+            VALUES ($id, $submitted, $started, $completed, $state, $progress, $stage, $error, $options)
+            ON CONFLICT(id) DO UPDATE SET started_at_utc=excluded.started_at_utc,
+                completed_at_utc=excluded.completed_at_utc, state=excluded.state,
+                progress_percent=excluded.progress_percent, stage=excluded.stage,
+                error=excluded.error, options_json=excluded.options_json;
+            """;
+        command.Parameters.AddWithValue("$id", job.Id.ToString("D"));
+        command.Parameters.AddWithValue("$submitted", job.SubmittedAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$started", (object?)job.StartedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$completed", (object?)job.CompletedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$state", job.State);
+        command.Parameters.AddWithValue("$progress", job.ProgressPercent);
+        command.Parameters.AddWithValue("$stage", job.Stage);
+        command.Parameters.AddWithValue("$error", (object?)job.Error ?? DBNull.Value);
+        command.Parameters.AddWithValue("$options", job.OptionsJson);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<GridSightPersistedJob>> GetJobsAsync(int limit = 500, CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
+        var jobs = new List<GridSightPersistedJob>();
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, submitted_at_utc, started_at_utc, completed_at_utc, state,
+                progress_percent, stage, error, options_json
+            FROM analysis_jobs ORDER BY submitted_at_utc DESC LIMIT $limit;
+            """;
+        command.Parameters.AddWithValue("$limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            jobs.Add(new GridSightPersistedJob(Guid.Parse(reader.GetString(0)),
+                DateTimeOffset.Parse(reader.GetString(1), CultureInfo.InvariantCulture),
+                reader.IsDBNull(2) ? null : DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+                reader.IsDBNull(3) ? null : DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture),
+                reader.GetString(4), reader.GetInt32(5), reader.GetString(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetString(8)));
+        return jobs;
+    }
+
+    public async Task<int> MarkInterruptedJobsAsync(DateTimeOffset recoveredAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE analysis_jobs SET state='Failed', completed_at_utc=$recovered, stage='Interrupted by application shutdown or crash', error=COALESCE(error, 'The application stopped before this job completed.') WHERE state='Running';";
+        command.Parameters.AddWithValue("$recovered", recoveredAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
 }
