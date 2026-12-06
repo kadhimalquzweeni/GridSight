@@ -160,18 +160,18 @@ public sealed class PythonPipelineRunner(string workingDirectory)
     private static async Task CaptureOutputAsync(StreamReader reader, StringBuilder destination, bool isError,
         IProgress<PipelineProgress>? progress, CancellationToken cancellationToken)
     {
-        var stagePercent = isError ? 0 : 5;
-        var stage = isError ? "Python diagnostics" : "Starting pipeline";
+        var stagePercent = 5;
+        var stage = "Starting pipeline";
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             destination.AppendLine(line);
-            if (isError)
+            var normalized = line.ToLowerInvariant();
+            var diagnostic = isError && (normalized.Contains("error") || normalized.Contains("traceback") || normalized.Contains("exception"));
+            if (diagnostic)
             {
-                progress?.Report(new PipelineProgress(stagePercent, stage, line, true));
+                progress?.Report(new PipelineProgress(stagePercent, "Python diagnostics", line, true));
                 continue;
             }
-
-            var normalized = line.ToLowerInvariant();
             (int Percent, string Stage)? match = normalized switch
             {
                 var value when value.Contains("validat") => (12, "Validating inputs"),
