@@ -1,0 +1,128 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using GridSight.Api.Storage;
+using Xunit;
+
+namespace GridSight.Tests;
+
+public sealed class GridSightDatasetCatalogTests
+{
+    [Fact]
+    public async Task UploadsGeoJsonAndPersistsVersionedMetadataAcrossCatalogueRestart()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var geoJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-1.2,54.1]},"properties":{"id":"tree-1"}}]}""";
+            var bytes = Encoding.UTF8.GetBytes(geoJson);
+            var catalog = new GridSightDatasetCatalog(root);
+            var uploaded = await catalog.UploadAsync(new MemoryStream(bytes), "Vegetation",
+                "vegetation.geojson", "North corridor survey", new DateOnly(2026, 12, 1), bytes.Length);
+
+            Assert.Equal("Vegetation", uploaded.DatasetType);
+            Assert.Equal(1, uploaded.Version);
+            Assert.Equal(1, uploaded.FeatureCount);
+            Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploaded.Sha256);
+            Assert.Equal(bytes.Length, uploaded.SizeBytes);
+            Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
+
+            var reloaded = new GridSightDatasetCatalog(root);
+            var stored = Assert.Single(await reloaded.GetAllAsync());
+            Assert.Equal(uploaded.Id, stored.Id);
+            Assert.Equal(uploaded.SurveyDate, stored.SurveyDate);
+            Assert.Equal(1, stored.FeatureCount);
+
+            var second = await reloaded.UploadAsync(new MemoryStream(bytes), "Vegetation",
+                "vegetation-repeat.geojson", "North corridor survey", new DateOnly(2026, 12, 6), bytes.Length);
+            Assert.Equal(2, second.Version);
+            Assert.Equal(2, (await reloaded.GetAllAsync()).Count);
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
+    public async Task RejectsInvalidGeoJsonWithoutRegisteringDataset()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var catalog = new GridSightDatasetCatalog(root);
+            var bytes = Encoding.UTF8.GetBytes("""{"type":"FeatureCollection","features":[{"type":"NotAFeature"}]}""");
+            await Assert.ThrowsAsync<InvalidDataException>(() => catalog.UploadAsync(
+                new MemoryStream(bytes), "Corridor", "corridor.geojson", null, null, bytes.Length));
+            Assert.Empty(await catalog.GetAllAsync());
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
+    public async Task StreamsAndChecksLasHeaderAndPointRecordLength()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var bytes = new byte[247];
+            Encoding.ASCII.GetBytes("LASF").CopyTo(bytes, 0);
+            bytes[24] = 1;
+            bytes[25] = 2;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(94, 2), 227);
+            bytes[104] = 0;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(105, 2), 20);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(107, 4), 1);
+
+            var catalog = new GridSightDatasetCatalog(root);
+            var uploaded = await catalog.UploadAsync(new MemoryStream(bytes), "PointCloud",
+                "survey.las", "December survey", new DateOnly(2026, 12, 1), bytes.Length);
+            Assert.Equal("PointCloud", uploaded.DatasetType);
+            Assert.Equal(bytes.Length, uploaded.SizeBytes);
+            Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
+    public async Task RejectsPathTraversalAndIncorrectContentLength()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var catalog = new GridSightDatasetCatalog(root);
+            var bytes = Encoding.UTF8.GetBytes("""{"type":"FeatureCollection","features":[]}""");
+            await Assert.ThrowsAsync<ArgumentException>(() => catalog.UploadAsync(
+                new MemoryStream(bytes), "Corridor", "..\\outside.geojson", null, null, bytes.Length));
+            await Assert.ThrowsAsync<InvalidDataException>(() => catalog.UploadAsync(
+                new MemoryStream(bytes), "Corridor", "corridor.geojson", null, null, bytes.Length + 1));
+            Assert.Empty(await catalog.GetAllAsync());
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
+    public async Task RejectsDeclaredUploadLargerThanConfiguredLimitBeforeReadingBody()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var catalog = new GridSightDatasetCatalog(root);
+            await Assert.ThrowsAsync<DatasetUploadTooLargeException>(() => catalog.UploadAsync(
+                new MemoryStream([1]), "PointCloud", "large.las", null, null,
+                GridSightDatasetCatalog.MaximumPointCloudBytes + 1));
+            Assert.Empty(await catalog.GetAllAsync());
+        }
+        finally { TryDelete(root); }
+    }
+
+    private static string CreateRoot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gridsight-datasets", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        return root;
+    }
+
+    private static void TryDelete(string root)
+    {
+        try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        catch (IOException) { }
+    }
+}
