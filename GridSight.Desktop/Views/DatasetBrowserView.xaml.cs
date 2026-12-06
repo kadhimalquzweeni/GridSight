@@ -23,6 +23,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private DatasetDto? _vegetation;
     private DatasetDto? _pointCloud;
     private Guid? _lastJobId;
+    private Guid? _comparisonCurrentDatasetId;
     private bool _isRefreshing;
 
     public event EventHandler<string>? StatusChanged;
@@ -427,7 +428,10 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         var before = baseline.SpatialMetadata;
         var after = current.SpatialMetadata;
         if (before is null || after is null
-            || before.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
+            || !(before.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                || before.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal))
+            || !(after.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                || after.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal))
             || !before.CoordinateReferenceSystem.Equals(after.CoordinateReferenceSystem, StringComparison.Ordinal)
             || !before.HorizontalUnits.Equals(after.HorizontalUnits, StringComparison.Ordinal)
             || before.HorizontalUnits is "Unknown" or "Unspecified LAS source units")
@@ -454,6 +458,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         try
         {
             _pointCloud = current;
+            _comparisonCurrentDatasetId = current.Id;
             var request = new DatasetAnalysisRequest
             {
                 CorridorDatasetId = _corridor.Id,
@@ -493,7 +498,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
                     item.FileName.Equals("vegetation_change_model.json", StringComparison.OrdinalIgnoreCase));
                 if (changeModel is not null && changeModel.SizeBytes <= 64L * 1024 * 1024)
                 {
-                    var currentDatasetId = _selected?.Id;
+                    var currentDatasetId = _comparisonCurrentDatasetId ?? _selected?.Id;
                     if (currentDatasetId.HasValue)
                     {
                         var previewDirectory = Path.Combine(
