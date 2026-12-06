@@ -74,7 +74,7 @@ Uploads use a raw HTTP request body rather than multipart form binding. The API 
 
 | Dataset type | Extensions | Maximum upload | Ingestion checks |
 |---|---|---:|---|
-| Corridor / Vegetation | .geojson, .json | 512 MiB | JSON FeatureCollection, features array and Feature geometry fields |
+| Corridor / Vegetation | .geojson, .json | 128 MiB | JSON FeatureCollection, features array and Feature geometry fields |
 | PointCloud | .las, .laz | 20 GiB | LASF signature, LAS version, header/record lengths, point format/count and compression-extension consistency |
 
 The catalogue records the original filename, display name, upload timestamp, optional survey date, version, byte size and SHA-256 hash. GeoJSON feature counts and LAS/LAZ point counts are recorded. Re-uploading the same dataset type and display name creates a new version; it does not overwrite earlier source files.
