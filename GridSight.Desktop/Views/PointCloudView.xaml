@@ -8,7 +8,7 @@
             <DockPanel LastChildFill="False">
                 <StackPanel>
                     <TextBlock Text="3D ASSET INSPECTION" FontSize="11" FontWeight="Bold"/>
-                    <TextBlock x:Name="PointCloudStatusText" Text="Run a LiDAR analysis to load the point cloud and network assets." Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PointCloudStatusText" Text="Run a LiDAR analysis to load the point cloud, network assets and terrain surface." Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button Content="Reset view" Width="100" Click="ResetView_Click"/>
@@ -73,7 +73,8 @@
                     <TextBlock Text="● Medium vegetation" Foreground="#EBB74A" Margin="0,0,14,0"/>
                     <TextBlock Text="● High vegetation" Foreground="#E0695B" Margin="0,0,14,0"/>
                     <TextBlock Text="━ Supports" Foreground="#C2CDD6" Margin="0,0,14,0"/>
-                    <TextBlock Text="━ Phase A / B / C" Foreground="#5CCBDD"/>
+                    <TextBlock Text="━ Phase A / B / C" Foreground="#5CCBDD" Margin="0,0,14,0"/>
+                    <TextBlock Text="━ Terrain" Foreground="#65B5A4"/>
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Right" Text="Click: inspect  •  Drag: orbit  •  Right-drag: pan  •  Scroll: zoom" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center"/>
             </DockPanel>
