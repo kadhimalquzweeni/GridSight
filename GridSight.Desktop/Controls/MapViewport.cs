@@ -45,6 +45,7 @@ public sealed class MapViewport : FrameworkElement
     {
         _layers.Clear();
         _hasExtent = false;
+        _selectedFeature = null;
         FeatureSelected?.Invoke(this, null);
         InvalidateVisual();
     }
