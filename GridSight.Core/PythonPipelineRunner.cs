@@ -9,6 +9,55 @@ public sealed class PythonPipelineRunner(string workingDirectory)
 {
     private readonly string _workingDirectory = Path.GetFullPath(workingDirectory);
 
+    public async Task EnsurePipelineAvailableAsync(string pythonExecutable, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pythonExecutable))
+            throw new ArgumentException("A Python executable must be configured.", nameof(pythonExecutable));
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = pythonExecutable,
+            WorkingDirectory = _workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("import gridsight_pipeline");
+
+        using var process = new Process { StartInfo = startInfo };
+        try
+        {
+            if (!process.Start())
+                throw new InvalidOperationException("The Python environment check could not be started.");
+        }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            throw new InvalidOperationException($"Could not start Python '{pythonExecutable}'. Install Python 3.12 or configure a valid Python executable.", exception);
+        }
+
+        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        var output = await outputTask;
+        var error = await errorTask;
+
+        if (process.ExitCode != 0)
+        {
+            var detail = string.IsNullOrWhiteSpace(error) ? output : error;
+            throw new InvalidOperationException(
+                $"The selected Python environment cannot import the GridSight pipeline. Python: {pythonExecutable}{Environment.NewLine}" +
+                $"{detail.Trim()}{Environment.NewLine}{Environment.NewLine}" +
+                "Set up the recommended Python 3.12 environment from the repository root:" + Environment.NewLine +
+                "  py -3.12 -m venv .venv" + Environment.NewLine +
+                "  .\\.venv\\Scripts\\Activate.ps1" + Environment.NewLine +
+                "  python -m pip install --upgrade pip" + Environment.NewLine +
+                "  python -m pip install -e \".[dev,orchestration]\"" + Environment.NewLine +
+                "Then restart GridSight. The desktop application will prefer .venv\\Scripts\\python.exe automatically.");
+        }
+    }
+
     public async Task<PipelineRunResult> RunAsync(GridSightJobOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
