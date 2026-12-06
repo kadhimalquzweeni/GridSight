@@ -14,7 +14,7 @@ public partial class MainWindow
         _workerLease = await GridSightWorkerLease.AcquireAsync(jobRepository);
         await repository.MarkInterruptedRunsAsync(DateTimeOffset.UtcNow);
         _jobQueue = new GridSightJobQueue(ExecuteQueuedJobAsync, maxConcurrentJobs: 1,
-            maxQueuedJobs: 50, persistence: jobRepository);
+            maxQueuedJobs: 50, persistence: jobRepository, externalStopToken: _workerLease.LostToken);
         await _jobQueue.InitializeAsync();
         _jobQueue.JobChanged += JobQueue_JobChanged;
         JobsGridRefresh();
