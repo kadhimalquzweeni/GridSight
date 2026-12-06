@@ -70,6 +70,10 @@ public static class ApiEndpoints
         api.MapPost("/jobs/{jobId:guid}/retry", async (Guid jobId, GridSightApiRuntime runtime, HttpContext context) =>
         {
             if (!runtime.IsWorkerLeaseHeld) return Results.Conflict(new { error = "The API no longer owns the analysis worker lease." });
+            var originalJob = runtime.Queue.GetJobs().FirstOrDefault(item => item.Id == jobId);
+            if (originalJob is null) return Results.NotFound();
+            if (!IsWithinDirectory(runtime.OutputRoot, originalJob.OutputDirectory))
+                return Results.Forbid();
             try
             {
                 var retryId = await runtime.Queue.RetryAsync(jobId, context.RequestAborted);
