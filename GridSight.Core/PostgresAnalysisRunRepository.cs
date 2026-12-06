@@ -277,7 +277,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         if (artifactFileName is not null) command.Parameters.AddWithValue("artifact", artifactFileName);
         command.Parameters.AddWithValue("limit", limit);
         if (!string.IsNullOrWhiteSpace(geometryGeoJson)) command.Parameters.AddWithValue("geometry", geometryGeoJson);
-        return (string)(await command.ExecuteScalarAsync(cancellationToken) ?? "{\\"type\\":\\"FeatureCollection\\",\\"features\\":[]}");
+        return (string)(await command.ExecuteScalarAsync(cancellationToken) ?? """{"type":"FeatureCollection","features":[]}""");
     }
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
 
