@@ -298,10 +298,12 @@ public sealed class GridSightDatasetCatalog
         }
         if (!bounds.HasCoordinates) return null;
 
-        var crs = root.TryGetProperty("crs", out var legacyCrs)
+        var hasLegacyCrs = root.TryGetProperty("crs", out var legacyCrs);
+        var crs = hasLegacyCrs
             ? "Legacy GeoJSON CRS declaration: " + legacyCrs.ToString()
             : "OGC:CRS84 (RFC 7946 longitude/latitude)";
-        return new DatasetSpatialMetadata(crs, "degrees", "Unspecified GeoJSON Z units", bounds.MinX, bounds.MinY,
+        var horizontalUnits = hasLegacyCrs ? "Unresolved legacy CRS units" : "degrees";
+        return new DatasetSpatialMetadata(crs, horizontalUnits, "Unspecified GeoJSON Z units", bounds.MinX, bounds.MinY,
             bounds.MaxX, bounds.MaxY, bounds.HasZ ? bounds.MinZ : null,
             bounds.HasZ ? bounds.MaxZ : null, "Feature geometry extent");
     }
@@ -455,7 +457,10 @@ public sealed class GridSightDatasetCatalog
             || minX > maxX || minY > maxY || minZ > maxZ)
             throw new InvalidDataException("The LAS/LAZ header contains invalid coordinate bounds.");
         var crs = ReadLasCrsDescription(stream, header, headerSize, fileLength);
-        var spatial = new DatasetSpatialMetadata(crs, "LAS source coordinate units", "Not determined from LAS header",
+        var units = crs.StartsWith("EPSG:", StringComparison.Ordinal)
+            || crs.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal)
+            ? "Defined by CRS declaration" : "Unspecified LAS source units";
+        var spatial = new DatasetSpatialMetadata(crs, units, "Not determined from LAS header",
             minX, minY, maxX, maxY, minZ, maxZ, "LAS header extent");
         return (pointCount, spatial);
     }
