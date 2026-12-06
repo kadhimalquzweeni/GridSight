@@ -92,5 +92,9 @@ public sealed class GridSightJobQueueTests
 
         var retry = await queue.RetryAsync(original);
         Assert.NotEqual(original, retry);
+        var originalJob = queue.GetJobs().Single(job => job.Id == original);
+        var retryJob = queue.GetJobs().Single(job => job.Id == retry);
+        Assert.NotEqual(originalJob.OutputDirectory, retryJob.OutputDirectory);
+        Assert.Contains("-retry-", retryJob.OutputDirectory);
     }
 }
