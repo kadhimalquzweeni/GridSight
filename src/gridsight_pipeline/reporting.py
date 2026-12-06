@@ -12,7 +12,7 @@ import pandas as pd
 LOGGER = logging.getLogger(__name__)
 
 def generate_visual_report(corridor_path: str | Path, observation_geojson_path: str | Path, output_dir: str | Path, summary_paths: list[str | Path] | None = None) -> tuple[Path, Path]:
-    """Create a PNG corridor map and a self-contained HTML report."""
+    """Create a WGS84 corridor layer, PNG map and self-contained HTML report."""
     corridor_file, observation_file, output = Path(corridor_path), Path(observation_geojson_path), Path(output_dir)
     if not corridor_file.is_file():
         raise FileNotFoundError(f"Corridor file does not exist: {corridor_file}")
@@ -30,6 +30,7 @@ def generate_visual_report(corridor_path: str | Path, observation_geojson_path: 
     output.mkdir(parents=True, exist_ok=True)
     corridor_preview_path = output / "corridor_preview.geojson"
     corridors.to_crs("EPSG:4326").to_file(corridor_preview_path, driver="GeoJSON")
+    LOGGER.info("Corridor GeoJSON: %s", corridor_preview_path)
     map_path, report_path = output / "corridor_map.png", output / "report.html"
     figure, axis = plt.subplots(figsize=(12, 8))
     corridors.plot(ax=axis, linewidth=2, label="Corridor")
