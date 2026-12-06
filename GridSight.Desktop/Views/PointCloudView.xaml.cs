@@ -25,7 +25,7 @@ public partial class PointCloudView : UserControl
         if (!File.Exists(path))
         {
             PointCloudCanvas.ClearNetworkModel();
-            PointCloudCanvas.ClearTerrainModel();
+            PointCloudCanvas.ClearTerrainModel();\n            PointCloudCanvas.ClearChangeModel();
             _profile.Clear();
             DrawElevationProfile();
             PointCloudStatusText.Text = "No 3D preview found. Run a LiDAR analysis first.";
@@ -54,7 +54,7 @@ public partial class PointCloudView : UserControl
             else
                 PointCloudCanvas.ClearTerrainModel();
 
-            LoadElevationProfile(Path.Combine(directory, "elevation_profile.csv"));
+            var changePath = Path.Combine(directory, "vegetation_change_model.json");\n            if (File.Exists(changePath)) PointCloudCanvas.LoadChangeModel(changePath);\n            else PointCloudCanvas.ClearChangeModel();\n            RefreshAssetRegister();\n            LoadElevationProfile(Path.Combine(directory, "elevation_profile.csv"));
             PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets • {PointCloudCanvas.TerrainLineCount:N0} terrain lines";
         }
         catch (Exception exception)
@@ -305,7 +305,7 @@ public partial class PointCloudView : UserControl
         }
     }
 
-    private void OpenPly_Click(object sender, RoutedEventArgs e)
+    private void OpenChanges_Click(object sender, RoutedEventArgs e)\n    {\n        var dialog = new OpenFileDialog { Title = "Open GridSight vegetation change model", Filter = "GridSight change model (*.json)|*.json|All files (*.*)|*.*" };\n        if (dialog.ShowDialog() != true) return;\n        try { PointCloudCanvas.LoadChangeModel(dialog.FileName); RefreshAssetRegister(); PointCloudStatusText.Text = $"Loaded {PointCloudCanvas.AssetCount:N0} inspectable assets including survey changes"; }\n        catch (Exception exception) { PointCloudStatusText.Text = "Unable to load vegetation change model: " + exception.Message; }\n    }\n\n    private void OpenPly_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
