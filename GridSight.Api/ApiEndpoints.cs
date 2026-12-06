@@ -58,6 +58,7 @@ public static class ApiEndpoints
 
         api.MapPost("/jobs/{jobId:guid}/cancel", async (Guid jobId, GridSightApiRuntime runtime, HttpContext context) =>
         {
+            if (!runtime.IsWorkerLeaseHeld) return Results.Conflict(new { error = "The API no longer owns the analysis worker lease." });
             var exists = runtime.Queue.GetJobs().Any(item => item.Id == jobId);
             if (!exists) return Results.NotFound();
             var cancelled = await runtime.Queue.CancelAsync(jobId, context.RequestAborted);
@@ -68,6 +69,7 @@ public static class ApiEndpoints
 
         api.MapPost("/jobs/{jobId:guid}/retry", async (Guid jobId, GridSightApiRuntime runtime, HttpContext context) =>
         {
+            if (!runtime.IsWorkerLeaseHeld) return Results.Conflict(new { error = "The API no longer owns the analysis worker lease." });
             try
             {
                 var retryId = await runtime.Queue.RetryAsync(jobId, context.RequestAborted);
