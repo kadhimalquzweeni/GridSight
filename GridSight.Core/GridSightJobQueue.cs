@@ -230,22 +230,27 @@ public sealed class GridSightJobQueue : IAsyncDisposable
                     entry.StartedAtUtc = DateTimeOffset.UtcNow;
                     entry.Stage = "Starting";
                 }
-                await PersistAsync(entry, _shutdown.Token);
                 Publish(entry);
 
                 var progress = new Progress<(int Percent, string Stage)>(value =>
                 {
+                    var checkpoint = false;
                     lock (_sync)
                     {
                         if (entry.State != GridSightJobState.Running) return;
-                        entry.ProgressPercent = Math.Clamp(value.Percent, 0, 99);
-                        entry.Stage = string.IsNullOrWhiteSpace(value.Stage) ? "Processing" : value.Stage;
+                        var nextPercent = Math.Clamp(value.Percent, 0, 99);
+                        var nextStage = string.IsNullOrWhiteSpace(value.Stage) ? "Processing" : value.Stage;
+                        checkpoint = nextStage != entry.Stage || nextPercent >= entry.ProgressPercent + 5;
+                        entry.ProgressPercent = nextPercent;
+                        entry.Stage = nextStage;
                     }
+                    if (checkpoint) _ = PersistProgressAsync(entry);
                     Publish(entry);
                 });
 
                 try
                 {
+                    await PersistAsync(entry, _shutdown.Token);
                     var result = await _executor(entry.Options, progress, entry.Cancellation.Token);
                     lock (_sync)
                     {
