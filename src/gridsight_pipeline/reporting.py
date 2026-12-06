@@ -28,6 +28,8 @@ def generate_visual_report(corridor_path: str | Path, observation_geojson_path: 
     if not observations.empty:
         observations = observations.to_crs(metric_crs)
     output.mkdir(parents=True, exist_ok=True)
+    corridor_preview_path = output / "corridor_preview.geojson"
+    corridors.to_crs("EPSG:4326").to_file(corridor_preview_path, driver="GeoJSON")
     map_path, report_path = output / "corridor_map.png", output / "report.html"
     figure, axis = plt.subplots(figsize=(12, 8))
     corridors.plot(ax=axis, linewidth=2, label="Corridor")
