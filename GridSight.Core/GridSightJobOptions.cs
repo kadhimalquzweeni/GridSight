@@ -21,6 +21,26 @@ public sealed class GridSightJobOptions
     public string LogLevel { get; init; } = "INFO";
     public string PythonExecutable { get; init; } = "python";
 
+    public GridSightJobOptions WithOutputDirectory(string outputDirectory) => new()
+    {
+        CorridorPath = CorridorPath,
+        VegetationPath = VegetationPath,
+        PointCloudPath = PointCloudPath,
+        OutputDirectory = outputDirectory,
+        BufferMeters = BufferMeters,
+        VegetationClasses = [.. VegetationClasses],
+        ChunkSize = ChunkSize,
+        GroundClass = GroundClass,
+        GroundSearchDistance = GroundSearchDistance,
+        BaselinePointCloudPath = BaselinePointCloudPath,
+        BaselineSurveyDate = BaselineSurveyDate,
+        SurveyDate = SurveyDate,
+        ChangeCellSizeMetres = ChangeCellSizeMetres,
+        ChangeHeightThresholdSourceUnits = ChangeHeightThresholdSourceUnits,
+        LogLevel = LogLevel,
+        PythonExecutable = PythonExecutable
+    };
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
