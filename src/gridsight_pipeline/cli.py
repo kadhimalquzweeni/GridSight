@@ -91,7 +91,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
     if (uses_point_cloud_tools or args.desktop_preview or args.network_model) and not args.point_cloud:
-        build_parser().error("PDAL and Open3D options require --point-cloud")
+        build_parser().error("PDAL, Open3D, desktop preview and network-model options require --point-cloud")
 
     if args.orchestrated and args.network_model:
         build_parser().error("--network-model is not yet available with --orchestrated")

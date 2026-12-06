@@ -285,7 +285,7 @@ Adjust the illustrative network geometry when exploring the model:
 python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --network-model --pole-spacing-metres 150 --conductor-height-metres 18 --conductor-sag-metres 3 --conductor-lateral-offset-metres 3
 ```
 
-The option requires `--point-cloud` and a successful LiDAR analysis output containing `z_coordinate` vegetation attributes. The source LAS must include ground returns using the configured ground class (class 2 by default). Conductor proximity is calculated in the corridor's projected metric CRS using a sampled 3D KD-tree; the summary records the method and descriptive bands.
+The option requires `--point-cloud` and a successful LiDAR analysis output containing `z_coordinate` vegetation attributes. The source LAS must include ground returns using the configured ground class (class 2 by default); its Z values are assumed to be metres. Conductor proximity is calculated in the corridor's projected metric CRS using a sampled 3D KD-tree; the summary records the method and descriptive bands. The desktop LiDAR workflow enables this model automatically and loads its structures and three coloured conductor phases over the point cloud.
 
 ## Roadmap
 

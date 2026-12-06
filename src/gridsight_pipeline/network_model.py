@@ -102,7 +102,8 @@ def analyse_network_clearance(
 ) -> dict[str, Path | int | float]:
     """Create synthetic support/conductor assets and estimate 3D point distances.
 
-    Conductor curves are sampled at approximately one-metre intervals. The
+    LAS horizontal coordinates must be transformable to a local metric CRS and Z values
+    are assumed to be metres. Conductor curves are sampled at approximately one-metre intervals. The
     nearest sampled 3D conductor point is used as a proximity estimate; this is
     deliberately not a certified point-to-wire clearance calculation.
     """

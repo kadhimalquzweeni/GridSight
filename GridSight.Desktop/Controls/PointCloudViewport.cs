@@ -200,17 +200,6 @@ public sealed class PointCloudViewport : FrameworkElement
             : 1;
         var renderedCount = 0;
 
-        // Network coordinates are exported in the same source CRS as the LAS preview.
-        foreach (var line in _networkLines)
-        {
-            for (var i = 1; i < line.Coordinates.Count; i++)
-            {
-                var a = Project(line.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
-                var b = Project(line.Coordinates[i], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
-                dc.DrawLine(line.Pen, a, b);
-            }
-        }
-
         // Render a deterministic subset while moving, then restore full detail on release.
         for (var index = 0; index < _points.Count; index += stride)
         {
@@ -235,6 +224,17 @@ public sealed class PointCloudViewport : FrameworkElement
                 (byte)Math.Clamp(point.Colour.B * quantisedShade, 0, 255));
             dc.DrawEllipse(GetPointBrush(colour), null, new Point(px, py), 1.6, 1.6);
             renderedCount++;
+        }
+
+        // Draw the network over the point returns so conductor spans remain visible.
+        foreach (var line in _networkLines)
+        {
+            for (var i = 1; i < line.Coordinates.Count; i++)
+            {
+                var a = Project(line.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
+                var b = Project(line.Coordinates[i], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
+                dc.DrawLine(line.Pen, a, b);
+            }
         }
 
         var detailLabel = stride > 1

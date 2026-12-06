@@ -18,6 +18,7 @@ public partial class PointCloudView : System.Windows.Controls.UserControl
         _previewPath = path;
         if (!File.Exists(path))
         {
+            PointCloudCanvas.ClearNetworkModel();
             PointCloudStatusText.Text = "No 3D preview found. Run a LiDAR analysis first.";
             return;
         }
