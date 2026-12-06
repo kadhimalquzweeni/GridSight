@@ -160,11 +160,26 @@ The CLI imports each generated GeoJSON report into PostGIS after a successful Py
 
 ### Local setup (Windows PowerShell)
 
+GridSight's CI currently targets Python 3.11 and 3.12. Python 3.12 is the recommended Windows setup; newer Python releases may not yet have compatible binary wheels for all geospatial dependencies.
+
+If Python 3.12 is not installed, install it with WinGet:
+
+```powershell
+winget install --id Python.Python.3.12 -e
+```
+
+Close and reopen PowerShell, then create the repository-local environment and install the package:
+
 ```powershell
 git pull
-.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,orchestration]"
+python -c "import gridsight_pipeline; print('GridSight pipeline ready')"
 ```
+
+Keep `.venv` in the repository root. GridSight.Desktop automatically prefers `.venv\\Scripts\\python.exe` when it exists.
 
 Open **`GridSight.slnx`** in Visual Studio and restore NuGet packages. GridSight.Desktop is configured as the default startup project, so pressing F5 launches the desktop application. 
 
