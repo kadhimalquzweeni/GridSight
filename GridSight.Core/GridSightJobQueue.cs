@@ -344,11 +344,11 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _shutdown.Cancel();
         _channel.Writer.TryComplete();
         foreach (var entry in _jobs.Values)
             if (entry.State == GridSightJobState.Running)
                 entry.Cancellation.Cancel();
-        _shutdown.Cancel();
         try { await Task.WhenAll(_workers); }
         catch (OperationCanceledException) { }
         foreach (var entry in _jobs.Values)
