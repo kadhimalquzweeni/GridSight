@@ -25,6 +25,11 @@ public sealed class PostgresAnalysisRunRepositoryTests
             await repository.StoreGeoJsonFeaturesAsync(runId, geoJsonPath);
             var polygon = """{"type":"Polygon","coordinates":[[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]]]}""";
             Assert.Equal(1, await repository.CountFeaturesIntersectingAsync(runId, polygon));
+            Assert.Equal(1, await repository.CountFeaturesIntersectingAsync(runId, polygon, Path.GetFileName(geoJsonPath)));
+            using var featureDocument = System.Text.Json.JsonDocument.Parse(
+                await repository.GetFeaturesGeoJsonAsync(runId, Path.GetFileName(geoJsonPath), polygon));
+            Assert.Equal("FeatureCollection", featureDocument.RootElement.GetProperty("type").GetString());
+            Assert.Single(featureDocument.RootElement.GetProperty("features").EnumerateArray());
         }
         finally
         {
