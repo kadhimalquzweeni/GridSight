@@ -276,7 +276,7 @@ GridSight.Api can now ingest corridor GeoJSON, vegetation GeoJSON and LAS/LAZ po
 
 Each uploaded source is stored beneath data/datasets by default and recorded in a persistent JSON catalogue. Metadata includes a stable dataset ID, dataset type, display name, original filename, version, upload timestamp, optional survey date, byte size and SHA-256 digest. GeoJSON feature counts and LAS/LAZ point counts are extracted during ingestion. Re-uploading a dataset with the same type and display name creates a new version instead of overwriting the earlier survey.
 
-Ingestion validates GeoJSON FeatureCollection structure and LAS/LAZ signatures, supported versions, point formats, header/record lengths, point counts and compression/extension consistency. Upload limits are 512 MiB for GeoJSON and 20 GiB for LAS/LAZ. The existing Python pipeline remains responsible for full CRS, geometry and geospatial analysis validation.
+Ingestion validates GeoJSON FeatureCollection structure and LAS/LAZ signatures, supported versions, point formats, header/record lengths, point counts and compression/extension consistency. Upload limits are 128 MiB for GeoJSON and 20 GiB for LAS/LAZ. The existing Python pipeline remains responsible for full CRS, geometry and geospatial analysis validation.
 
 New endpoints:
 - POST /api/v1/datasets/{datasetType} – streamed upload. Required header: X-GridSight-File-Name; optional headers: X-GridSight-Dataset-Name and X-GridSight-Survey-Date (YYYY-MM-DD).
