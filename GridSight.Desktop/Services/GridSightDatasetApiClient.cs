@@ -82,6 +82,28 @@ public sealed class GridSightDatasetApiClient : IDisposable
             ?? throw new InvalidDataException("The API returned an empty job response.");
     }
 
+    public async Task<IReadOnlyList<DatasetArtifactDto>> GetArtifactsAsync(Guid runId, CancellationToken token = default)
+    {
+        using var response = await _http.GetAsync($"api/v1/runs/{runId}/artifacts", token);
+        await EnsureSuccessAsync(response, token);
+        return await response.Content.ReadFromJsonAsync<List<DatasetArtifactDto>>(JsonOptions, token) ?? [];
+    }
+
+    public async Task DownloadArtifactAsync(Guid runId, string fileName, string destinationPath, CancellationToken token = default)
+    {
+        var fullPath = Path.GetFullPath(destinationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using var response = await _http.GetAsync(
+            $"api/v1/runs/{runId}/artifacts/{Uri.EscapeDataString(fileName)}",
+            HttpCompletionOption.ResponseHeadersRead, token);
+        await EnsureSuccessAsync(response, token);
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, 1024 * 1024, token);
+        await destination.FlushAsync(token);
+    }
+
     public async Task<DatasetJobDto> GetJobAsync(Guid id, CancellationToken token = default)
     {
         using var response = await _http.GetAsync($"api/v1/jobs/{id}", token);
@@ -183,6 +205,15 @@ public sealed record DatasetJobDto
     public int ProgressPercent { get; init; }
     public string Stage { get; init; } = string.Empty;
     public string? Error { get; init; }
+    public Guid? RunId { get; init; }
+}
+
+public sealed record DatasetArtifactDto
+{
+    public string FileName { get; init; } = string.Empty;
+    public string RelativePath { get; init; } = string.Empty;
+    public long SizeBytes { get; init; }
+    public DateTimeOffset LastModifiedUtc { get; init; }
 }
 
 public sealed record DatasetAnalysisRequest
