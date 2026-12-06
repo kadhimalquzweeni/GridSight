@@ -115,16 +115,15 @@ public sealed class GridSightDatasetCatalogTests
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(105, 2), 20);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(107, 4), 1);
 
-            var vlr = bytes.AsSpan(headerSize, vlrHeaderSize);
-            Encoding.ASCII.GetBytes("LASF_Projection").CopyTo(vlr[2..18]);
-            BinaryPrimitives.WriteUInt16LittleEndian(vlr[18..20], 34735);
-            BinaryPrimitives.WriteUInt16LittleEndian(vlr[20..22], vlrPayloadSize);
-            var keys = bytes.AsSpan(headerSize + vlrHeaderSize, vlrPayloadSize);
-            BinaryPrimitives.WriteUInt16LittleEndian(keys[6..8], 1);
-            BinaryPrimitives.WriteUInt16LittleEndian(keys[8..10], 3072);
-            BinaryPrimitives.WriteUInt16LittleEndian(keys[10..12], 0);
-            BinaryPrimitives.WriteUInt16LittleEndian(keys[12..14], 1);
-            BinaryPrimitives.WriteUInt16LittleEndian(keys[14..16], 32630);
+            Encoding.ASCII.GetBytes("LASF_Projection").CopyTo(bytes, headerSize + 2);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(headerSize + 18, 2), 34735);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(headerSize + 20, 2), vlrPayloadSize);
+            var keyOffset = headerSize + vlrHeaderSize;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(keyOffset + 6, 2), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(keyOffset + 8, 2), 3072);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(keyOffset + 10, 2), 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(keyOffset + 12, 2), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(keyOffset + 14, 2), 32630);
 
             var catalog = new GridSightDatasetCatalog(root);
             var uploaded = await catalog.UploadAsync(new MemoryStream(bytes), "PointCloud",
