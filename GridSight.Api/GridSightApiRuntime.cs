@@ -72,9 +72,10 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         var sourcePath = Datasets.GetFilePath(dataset);
         var previewDirectory = Path.Combine(OutputRoot, "dataset-previews");
         Directory.CreateDirectory(previewDirectory);
-        var previewPath = Path.Combine(previewDirectory, dataset.Id.ToString("N") + ".ply");
+        var previewPath = Path.Combine(previewDirectory, dataset.Id.ToString("N") + "-" + maximumPoints.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".ply");
 
         await _previewGate.WaitAsync(cancellationToken);
+        Process? previewProcess = null;
         try
         {
             if (File.Exists(previewPath)) return previewPath;
@@ -101,14 +102,14 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             start.ArgumentList.Add(previewPath);
             start.ArgumentList.Add(maximumPoints.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            using var process = new Process { StartInfo = start };
-            if (!process.Start()) throw new InvalidOperationException("Could not start the Python point-cloud preview process.");
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
+            previewProcess = new Process { StartInfo = start };
+            if (!previewProcess.Start()) throw new InvalidOperationException("Could not start the Python point-cloud preview process.");
+            var stdoutTask = previewProcess.StandardOutput.ReadToEndAsync();
+            var stderrTask = previewProcess.StandardError.ReadToEndAsync();
+            await previewProcess.WaitForExitAsync(cancellationToken);
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-            if (process.ExitCode != 0 || !File.Exists(previewPath))
+            if (previewProcess.ExitCode != 0 || !File.Exists(previewPath))
             {
                 try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
                 var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
@@ -118,10 +119,18 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
+            if (previewProcess is { HasExited: false })
+            {
+                try { previewProcess.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            }
             try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
             throw;
         }
-        finally { _previewGate.Release(); }
+        finally
+        {
+            previewProcess?.Dispose();
+            _previewGate.Release();
+        }
     }
 
     public async Task<Guid> SubmitAsync(SubmitAnalysisRequest request, CancellationToken cancellationToken)
