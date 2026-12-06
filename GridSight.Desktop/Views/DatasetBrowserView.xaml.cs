@@ -15,6 +15,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private readonly ObservableCollection<DatasetDto> _versions = [];
     private readonly ObservableCollection<DatasetOverlapItemDto> _overlaps = [];
     private readonly HashSet<Guid> _mapLayerIds = [];
+    private readonly HashSet<Guid> _mapRunLayerIds = [];
     private readonly Dictionary<string, bool> _mapLayerVisibility = new(StringComparer.Ordinal);
     private GridSightDatasetApiClient? _client;
     private DatasetDto? _selected;
@@ -378,6 +379,41 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         {
             var job = await _client.GetJobAsync(id);
             CurrentJobText.Text = $"Job {id}: {job.State}  •  {job.ProgressPercent}%  •  {job.Stage}";
+            if (job.State.Equals("Succeeded", StringComparison.OrdinalIgnoreCase)
+                && job.RunId is { } runId && !_mapRunLayerIds.Contains(runId))
+            {
+                var artifacts = await _client.GetArtifactsAsync(runId);
+                var lidarArtifact = artifacts.FirstOrDefault(item =>
+                    item.FileName.Equals("nearby_lidar_vegetation.geojson", StringComparison.OrdinalIgnoreCase));
+                if (lidarArtifact is not null && lidarArtifact.SizeBytes <= 128L * 1024 * 1024)
+                {
+                    var temporaryDirectory = Path.Combine(Path.GetTempPath(), "GridSightDatasetMap", Guid.NewGuid().ToString("N"));
+                    var temporaryPath = Path.Combine(temporaryDirectory, "nearby_lidar_vegetation.geojson");
+                    try
+                    {
+                        await _client.DownloadArtifactAsync(runId, lidarArtifact.FileName, temporaryPath);
+                        var layerName = $"LiDAR vegetation run [{runId.ToString("N")[..8]}]";
+                        var previousFeatureCount = FeatureMapViewport.FeatureCount;
+                        FeatureMapViewport.AddGeoJsonLayer(layerName, temporaryPath,
+                            Color.FromRgb(225, 100, 88), Color.FromArgb(225, 225, 100, 88),
+                            maximumFeatures: 20000, classifyPointCloudClasses: true);
+                        _mapRunLayerIds.Add(runId);
+                        LoadedMapLayersList.Items.Add(new MapLayerEntry($"LiDAR run {runId.ToString("N")[..8]}", layerName, true));
+                        FeatureMapViewport.FitToData();
+                        var shown = FeatureMapViewport.FeatureCount - previousFeatureCount;
+                        FeatureMapSelectionText.Text = $"LiDAR vegetation: {shown:N0} classified points • class 3 green, class 4 amber, class 5 red. Click a point to inspect its attributes.";
+                    }
+                    finally
+                    {
+                        try { if (Directory.Exists(temporaryDirectory)) Directory.Delete(temporaryDirectory, recursive: true); }
+                        catch (IOException) { }
+                    }
+                }
+                else
+                {
+                    FeatureMapSelectionText.Text = "Analysis completed. No LiDAR vegetation GeoJSON artifact was produced for this run.";
+                }
+            }
         }
         catch (Exception exception) { CurrentJobText.Text = exception.Message; }
     }
