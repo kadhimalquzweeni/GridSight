@@ -1,6 +1,8 @@
 using GridSight.Desktop.Controls;
 using GridSight.Desktop.Services;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Media;
 using System.Globalization;
 using System.Text;
 
@@ -12,6 +14,8 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private readonly List<DatasetDto> _allDatasets = [];
     private readonly ObservableCollection<DatasetDto> _versions = [];
     private readonly ObservableCollection<DatasetOverlapItemDto> _overlaps = [];
+    private readonly HashSet<Guid> _mapLayerIds = [];
+    private readonly Dictionary<string, bool> _mapLayerVisibility = new(StringComparer.Ordinal);
     private GridSightDatasetApiClient? _client;
     private DatasetDto? _selected;
     private DatasetDto? _corridor;
@@ -28,6 +32,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         DatasetsGrid.ItemsSource = _datasets;
         VersionsGrid.ItemsSource = _versions;
         OverlapsGrid.ItemsSource = _overlaps;
+        FeatureMapViewport.FeatureSelected += FeatureMapViewport_FeatureSelected;
         ApiKeyBox.Password = Environment.GetEnvironmentVariable("GRIDSIGHT_API_KEY") ?? string.Empty;
         ApiAddressBox.Text = Environment.GetEnvironmentVariable("GRIDSIGHT_API_URL") ?? "http://127.0.0.1:5080";
         CoverageViewport.SetExtents([], "No dataset selected", string.Empty);
@@ -75,6 +80,10 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             var allDatasets = await _client.GetDatasetsAsync(null, null);
             _allDatasets.Clear();
             _allDatasets.AddRange(allDatasets);
+            var mapDatasets = _allDatasets.Where(IsWgs84GeoJson).ToArray();
+            MapDatasetCombo.ItemsSource = mapDatasets;
+            if (MapDatasetCombo.SelectedItem is null && mapDatasets.Length > 0)
+                MapDatasetCombo.SelectedItem = mapDatasets.FirstOrDefault(item => item.Id == _selected?.Id) ?? mapDatasets[0];
             var datasets = _allDatasets.Where(item =>
                 (string.IsNullOrWhiteSpace(type) || item.DatasetType.Equals(type, StringComparison.OrdinalIgnoreCase))
                 && (string.IsNullOrWhiteSpace(NameFilterBox.Text) || item.Name.Contains(NameFilterBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -154,6 +163,106 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         {
             CatalogueStatusText.Text = "Dataset details: " + exception.Message;
         }
+    }
+
+    private static bool IsWgs84GeoJson(DatasetDto dataset) =>
+        dataset.DatasetType is "Corridor" or "Vegetation"
+        && dataset.SpatialMetadata?.CoordinateReferenceSystem.StartsWith("OGC:CRS84", StringComparison.OrdinalIgnoreCase) == true
+        && (Path.GetExtension(dataset.FileName).Equals(".geojson", StringComparison.OrdinalIgnoreCase)
+            || Path.GetExtension(dataset.FileName).Equals(".json", StringComparison.OrdinalIgnoreCase));
+
+    private async void AddMapLayer_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (_client is null) { CatalogueStatusText.Text = "Connect to the API before adding map layers."; return; }
+        if (MapDatasetCombo.SelectedItem is not DatasetDto dataset)
+        {
+            CatalogueStatusText.Text = "Select a WGS84 GeoJSON dataset to add to the feature map.";
+            return;
+        }
+        if (!IsWgs84GeoJson(dataset))
+        {
+            CatalogueStatusText.Text = "The feature map currently supports RFC 7946 WGS84 GeoJSON. Other CRS datasets remain available in the native-coordinate coverage view.";
+            return;
+        }
+        if (_mapLayerIds.Contains(dataset.Id))
+        {
+            CatalogueStatusText.Text = "This dataset is already loaded as a map layer.";
+            return;
+        }
+        if (dataset.SizeBytes > 128L * 1024 * 1024)
+        {
+            CatalogueStatusText.Text = "This GeoJSON exceeds the 128 MB interactive map loading limit.";
+            return;
+        }
+
+        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "GridSightDatasetMap", Guid.NewGuid().ToString("N"));
+        var temporaryPath = Path.Combine(temporaryDirectory, Path.GetFileName(dataset.FileName));
+        try
+        {
+            CatalogueStatusText.Text = $"Downloading {dataset.Name} for map display…";
+            await _client.DownloadDatasetAsync(dataset.Id, temporaryPath);
+            var layerName = $"{dataset.Name} v{dataset.Version} [{dataset.Id.ToString("N")[..8]}]";
+            var corridor = dataset.DatasetType.Equals("Corridor", StringComparison.OrdinalIgnoreCase);
+            FeatureMapViewport.AddGeoJsonLayer(layerName, temporaryPath,
+                corridor ? Color.FromRgb(57, 182, 165) : Color.FromRgb(214, 154, 80),
+                corridor ? Color.FromArgb(52, 57, 182, 165) : Color.FromArgb(48, 214, 154, 80),
+                maximumFeatures: 20000);
+            _mapLayerIds.Add(dataset.Id);
+            _mapLayerVisibility[layerName] = true;
+            LoadedMapLayersList.Items.Add(new MapLayerEntry($"{dataset.Name} v{dataset.Version}", layerName, true));
+            FeatureMapViewport.FitToData();
+            var shown = FeatureMapViewport.FeatureCount;
+            var total = dataset.FeatureCount;
+            FeatureMapSelectionText.Text = total.HasValue && total.Value > shown
+                ? $"{shown:N0} features displayed (interactive limit); source contains {total.Value:N0}."
+                : $"{shown:N0} features loaded. Click a feature to inspect its attributes.";
+            CatalogueStatusText.Text = $"Added {dataset.Name} v{dataset.Version} to the feature map.";
+        }
+        catch (Exception exception)
+        {
+            CatalogueStatusText.Text = "Could not add map layer: " + exception.Message;
+        }
+        finally
+        {
+            try { if (Directory.Exists(temporaryDirectory)) Directory.Delete(temporaryDirectory, recursive: true); }
+            catch (IOException) { }
+        }
+    }
+
+    private void ToggleMapLayerVisibility(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (LoadedMapLayersList.SelectedItem is not MapLayerEntry entry) return;
+        var visible = !entry.IsVisible;
+        FeatureMapViewport.SetLayerVisibility(entry.LayerName, visible);
+        LoadedMapLayersList.Items[LoadedMapLayersList.SelectedIndex] = entry with { IsVisible = visible };
+        FeatureMapSelectionText.Text = $"{entry.DisplayName}: {(visible ? "visible" : "hidden")}. Double-click a layer to toggle visibility.";
+    }
+
+    private void ClearMapLayers_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        FeatureMapViewport.ClearLayers();
+        LoadedMapLayersList.Items.Clear();
+        _mapLayerIds.Clear();
+        _mapLayerVisibility.Clear();
+        FeatureMapSelectionText.Text = "Map layers cleared. Add a WGS84 GeoJSON dataset to inspect its features.";
+    }
+
+    private void FitFeatureMap_Click(object sender, System.Windows.RoutedEventArgs e) => FeatureMapViewport.FitToData();
+
+    private void FeatureMapViewport_FeatureSelected(object? sender, MapFeatureSelectionEventArgs? e)
+    {
+        if (e is null)
+        {
+            FeatureMapSelectionText.Text = "No feature selected. Click a point, line or polygon to inspect its attributes.";
+            return;
+        }
+        var details = e.Properties.Take(5).Select(property => $"{property.Key}: {property.Value}");
+        FeatureMapSelectionText.Text = $"{e.LayerName} • {e.GeometryType} • {string.Join("  |  ", details)}";
+    }
+
+    private sealed record MapLayerEntry(string DisplayName, string LayerName, bool IsVisible)
+    {
+        public string VisibilityLabel => IsVisible ? "●" : "○";
     }
 
     private static string BuildDetails(DatasetDto dataset)
