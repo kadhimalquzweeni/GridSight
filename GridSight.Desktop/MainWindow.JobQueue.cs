@@ -216,6 +216,9 @@ public partial class MainWindow
         AnalysisView.JobsGrid.ItemsSource = jobs;
         if (selectedId is not null)
             AnalysisView.JobsGrid.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectedId.Value);
+        var hasActive = jobs.Any(job => job.State is GridSightJobState.Queued or GridSightJobState.Running);
+        AnalysisView.CancelButton.IsEnabled = hasActive;
+        AnalysisView.RunProgressBar.Visibility = hasActive ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task CancelQueuedJobAsync()
