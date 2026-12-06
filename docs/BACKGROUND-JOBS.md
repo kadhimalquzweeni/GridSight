@@ -34,8 +34,29 @@ await using var queue = new GridSightJobQueue(
 
 The WPF desktop application now uses this scheduler for new analysis submissions. The analysis workspace shows queued/running/completed/failed/cancelled jobs, live stage/progress updates and a selected-job cancellation action. The executor streams Python stdout/stderr into the processing console, terminates the Python process tree when cancelled, and persists terminal analysis status and generated artifacts. UI updates are marshalled through the WPF dispatcher. Failed and cancelled jobs can be selected and retried from the desktop interface; retries receive a new job identifier.
 
-## Current boundary
+## Durable persistence and recovery
 
-This scheduler is an in-process component. Queued jobs are not yet durable across a forced process termination, and a process crash cannot resume a Python child process. Durable queue recovery requires a persisted job table, startup reconciliation of jobs left in the Running state, and idempotent output handling. Those are separate reliability tasks rather than something this in-memory scheduler claims to provide.
+Both database providers implement `IGridSightJobRepository` alongside the analysis-run repository. The `analysis_jobs` table stores:
 
-The existing analysis-history repository remains the system of record for completed analysis runs and artifacts. This queue is a scheduling/lifecycle primitive and does not silently replace that repository.
+- Job identifier and submitted/started/completed timestamps.
+- Queued/running/succeeded/failed/cancelled state.
+- Latest progress percentage and processing stage (checkpointed when the stage changes or progress advances by at least five percentage points).
+- Failure or interruption detail.
+- The complete JSON-serialized `GridSightJobOptions` required to restore or retry the work.
+
+SQLite creates the table as part of its schema initialization (schema user version 2). PostgreSQL creates the equivalent table with JSONB options. Existing analysis history is preserved.
+
+At desktop startup, GridSight reconciles both job and analysis-run records. Jobs left in `Running` are marked `Failed` with an interruption reason; their associated analysis history is also marked failed. Jobs left in `Queued` are reloaded into the worker queue and continue automatically. Completed, failed and cancelled jobs remain visible in the job list. An interrupted job is never automatically re-executed.
+
+Retries create a new job identifier and a separate output directory with a `-retry-` suffix. This prevents a retry from overwriting partial output left by a previous attempt. The desktop application uses a Windows single-instance mutex so two desktop windows do not both recover and execute the same database queue.
+
+## Shutdown and recovery guarantees
+
+- A normal shutdown cancels the currently running analysis and persists it as cancelled.
+- Jobs that were still queued remain queued in the database and are restored at the next launch.
+- If the process crashes while an analysis is running, the next launch marks it interrupted/failed and exposes the retry action.
+- A running Python process cannot be resumed after a crash. Recovery starts a new attempt only when the user chooses Retry.
+- Progress is checkpointed periodically; the last few console lines are still captured by the analysis-run record only when the executor completes. A sudden crash may therefore leave partial output files without a complete log record.
+- The queue assumes one active GridSight desktop worker against a given database. The Windows mutex enforces this for desktop instances on the same Windows session; it is not a distributed worker lease for separate machines.
+
+The queue is durable, but it is not a distributed task broker and does not promise exactly-once execution across multiple hosts. Output isolation, interruption reconciliation and explicit retry provide safe local recovery without claiming that a partially completed Python process can be resumed.
