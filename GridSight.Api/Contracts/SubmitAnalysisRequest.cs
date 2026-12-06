@@ -6,7 +6,7 @@ public sealed record SubmitAnalysisRequest
     public string? VegetationPath { get; init; }
     public string? PointCloudPath { get; init; }
     public double BufferMeters { get; init; } = 25;
-    public List<int> VegetationClasses { get; init; } = [3, 4, 5];
+    public List<int>? VegetationClasses { get; init; } = [3, 4, 5];
     public int ChunkSize { get; init; } = 100_000;
     public int GroundClass { get; init; } = 2;
     public double GroundSearchDistance { get; init; } = 10;
