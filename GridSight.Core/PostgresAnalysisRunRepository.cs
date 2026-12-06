@@ -219,17 +219,23 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task<long> CountFeaturesIntersectingAsync(Guid runId, string geometryGeoJson, CancellationToken cancellationToken = default)
+    public Task<long> CountFeaturesIntersectingAsync(Guid runId, string geometryGeoJson, CancellationToken cancellationToken = default)
+        => CountFeaturesIntersectingAsync(runId, geometryGeoJson, null, cancellationToken);
+
+    public async Task<long> CountFeaturesIntersectingAsync(Guid runId, string geometryGeoJson, string? artifactFileName, CancellationToken cancellationToken = default)
     {
         using var document = JsonDocument.Parse(geometryGeoJson);
+        if (document.RootElement.ValueKind != JsonValueKind.Object
+            || !document.RootElement.TryGetProperty("type", out var geometryType)
+            || geometryType.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException("A GeoJSON geometry object with a type is required.");
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT COUNT(*) FROM analysis_features
-            WHERE analysis_run_id=@runId AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326));
-            """;
+        var artifactFilter = artifactFileName is null ? string.Empty : " AND artifact_file_name=@artifact";
+        command.CommandText = $"SELECT COUNT(*) FROM analysis_features WHERE analysis_run_id=@runId AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326)){artifactFilter};";
         command.Parameters.AddWithValue("runId", runId);
         command.Parameters.AddWithValue("geometry", document.RootElement.GetRawText());
+        if (artifactFileName is not null) command.Parameters.AddWithValue("artifact", artifactFileName);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
@@ -245,6 +251,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         var spatialFilter = string.IsNullOrWhiteSpace(geometryGeoJson) ? string.Empty : " AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326))";
+        var artifactFilter = artifactFileName is null ? string.Empty : " AND artifact_file_name=@artifact";
         command.CommandText = $"""
             SELECT jsonb_build_object(
                 'type', 'FeatureCollection',
@@ -256,12 +263,12 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
                 SELECT id AS feature_id, geometry, properties
                 FROM analysis_features
                 WHERE analysis_run_id=@runId
-                    AND (@artifact IS NULL OR artifact_file_name=@artifact){spatialFilter}
+                    {artifactFilter}{spatialFilter}
                 ORDER BY id LIMIT @limit
             ) AS selected_features;
             """;
         command.Parameters.AddWithValue("runId", runId);
-        command.Parameters.AddWithValue("artifact", (object?)artifactFileName ?? DBNull.Value);
+        if (artifactFileName is not null) command.Parameters.AddWithValue("artifact", artifactFileName);
         command.Parameters.AddWithValue("limit", limit);
         if (!string.IsNullOrWhiteSpace(geometryGeoJson)) command.Parameters.AddWithValue("geometry", geometryGeoJson);
         return (string)(await command.ExecuteScalarAsync(cancellationToken) ?? "{\\"type\\":\\"FeatureCollection\\",\\"features\\":[]}");
