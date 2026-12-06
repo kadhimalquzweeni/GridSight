@@ -18,7 +18,6 @@ public partial class MainWindow : Window
     private bool _isRunning;
     private Process? _terminalProcess;
     private TaskCompletionSource<bool>? _terminalCommandCompletion;
-    private const string TerminalCommandMarker = "__GRIDSIGHT_COMMAND_COMPLETE_7F3A__";
     private bool _terminalCommandRunning;
 
     public MainWindow()
@@ -476,11 +475,6 @@ public partial class MainWindow : Window
         process.OutputDataReceived += (_, args) =>
         {
             if (args.Data is null) return;
-            if (args.Data == TerminalCommandMarker)
-            {
-                _terminalCommandCompletion?.TrySetResult(true);
-                return;
-            }
             var line = args.Data;
             Dispatcher.InvokeAsync(() => AppendTerminalOutput(line));
         };
@@ -529,9 +523,33 @@ public partial class MainWindow : Window
                 AppendTerminalOutput($"PS> {command}");
 
             _terminalCommandCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            await _terminalProcess.StandardInput.WriteLineAsync(command);
-            await _terminalProcess.StandardInput.WriteLineAsync($"Write-Output '{TerminalCommandMarker}'");
-            await _terminalCommandCompletion.Task.WaitAsync(TimeSpan.FromMinutes(30));
+
+            // Signal completion through a temporary file instead of writing an internal
+            // marker into PowerShell's output stream.
+            var completionFile = Path.Combine(Path.GetTempPath(), $"gridsight-terminal-{Guid.NewGuid():N}.signal");
+            var encodedPath = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(completionFile));
+            var signalCommand = $"$p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{encodedPath}')); [System.IO.File]::WriteAllText($p, 'complete')";
+
+            try
+            {
+                await _terminalProcess.StandardInput.WriteLineAsync(command);
+                await _terminalProcess.StandardInput.WriteLineAsync(signalCommand);
+
+                var deadline = DateTime.UtcNow.AddMinutes(30);
+                while (!File.Exists(completionFile))
+                {
+                    if (_terminalProcess.HasExited)
+                        throw new InvalidOperationException("PowerShell exited before the command completed.");
+                    if (DateTime.UtcNow >= deadline)
+                        throw new TimeoutException();
+                    await Task.Delay(100);
+                }
+            }
+            finally
+            {
+                try { if (File.Exists(completionFile)) File.Delete(completionFile); }
+                catch (IOException) { }
+            }
         }
         catch (TimeoutException)
         {
