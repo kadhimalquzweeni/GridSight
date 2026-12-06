@@ -227,8 +227,10 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         using var document = JsonDocument.Parse(geometryGeoJson);
         if (document.RootElement.ValueKind != JsonValueKind.Object
             || !document.RootElement.TryGetProperty("type", out var geometryType)
-            || geometryType.ValueKind != JsonValueKind.String)
-            throw new InvalidDataException("A GeoJSON geometry object with a type is required.");
+            || geometryType.ValueKind != JsonValueKind.String
+            || !new[] { "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection" }
+                .Contains(geometryType.GetString(), StringComparer.Ordinal))
+            throw new InvalidDataException("A valid GeoJSON geometry object is required.");
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         var artifactFilter = artifactFileName is null ? string.Empty : " AND artifact_file_name=@artifact";
@@ -245,8 +247,12 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         if (!string.IsNullOrWhiteSpace(geometryGeoJson))
         {
             using var geometryDocument = JsonDocument.Parse(geometryGeoJson);
-            if (geometryDocument.RootElement.ValueKind != JsonValueKind.Object || !geometryDocument.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
-                throw new InvalidDataException("A GeoJSON geometry object with a type is required.");
+            if (geometryDocument.RootElement.ValueKind != JsonValueKind.Object
+                || !geometryDocument.RootElement.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || !new[] { "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection" }
+                    .Contains(type.GetString(), StringComparer.Ordinal))
+                throw new InvalidDataException("A valid GeoJSON geometry object is required.");
         }
         await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var command = connection.CreateCommand();
