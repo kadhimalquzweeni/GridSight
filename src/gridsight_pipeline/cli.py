@@ -29,6 +29,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="LAS vegetation classification codes (default: 3 4 5)"
     )
     parser.add_argument("--ground-class", type=int, default=2, help="LAS ground classification code (default: 2)")
+    parser.add_argument("--baseline-point-cloud", help="Baseline LAS/LAZ survey for repeat-survey change detection")
+    parser.add_argument("--baseline-survey-date", help="Baseline survey date (ISO YYYY-MM-DD)")
+    parser.add_argument("--survey-date", help="Current survey date (ISO YYYY-MM-DD)")
+    parser.add_argument("--change-cell-size-metres", type=float, default=2.0, help="Repeat-survey grid size (default: 2 m)")
+    parser.add_argument("--change-height-threshold-source-units", type=float, default=0.5, help="Height change threshold in source LAS Z units (default: 0.5)")
     parser.add_argument(
         "--terrain-model", action="store_true",
         help="Build a ground-return DTM, corridor elevation profile and native 3D terrain overlay",
@@ -97,6 +102,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     uses_point_cloud_tools = (
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
+    if args.baseline_point_cloud and not args.point_cloud:
+        build_parser().error("--baseline-point-cloud requires --point-cloud as the current survey")
+    if args.baseline_point_cloud and (not args.baseline_survey_date or not args.survey_date):
+        build_parser().error("--baseline-point-cloud requires both survey dates")
+    if (args.baseline_survey_date or args.survey_date) and not args.baseline_point_cloud:
+        build_parser().error("Survey dates can only be used with --baseline-point-cloud")
+    if args.orchestrated and args.baseline_point_cloud:
+        build_parser().error("Repeat-survey change detection is not yet available with --orchestrated")
     if (uses_point_cloud_tools or args.desktop_preview or args.network_model or args.terrain_model) and not args.point_cloud:
         build_parser().error("PDAL, Open3D, desktop preview, network-model and terrain-model options require --point-cloud")
 
@@ -194,6 +207,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
 
 
+    if args.point_cloud and args.baseline_point_cloud:
+        try:
+            from gridsight_pipeline.change_detection import analyse_vegetation_change
+            change_result = analyse_vegetation_change(
+                args.corridor, args.baseline_point_cloud, args.point_cloud, args.output,
+                args.baseline_survey_date, args.survey_date,
+                buffer_metres=args.buffer_meters, cell_size_metres=args.change_cell_size_metres,
+                height_threshold_source_units=args.change_height_threshold_source_units,
+                vegetation_classes=args.vegetation_classes, ground_class=args.ground_class,
+                chunk_size=args.chunk_size, ground_search_distance_metres=args.ground_search_distance,
+            )
+            logging.info("Vegetation change GeoJSON: %s", change_result["geojson_path"])
+            logging.info("Vegetation growth CSV: %s", change_result["csv_path"])
+            logging.info("Vegetation change summary: %s", change_result["summary_path"])
+            logging.info("3D change overlay: %s", change_result["model_path"])
+        except Exception:
+            logging.exception("Repeat-survey change detection failed")
+            return 1
+
     if args.point_cloud and args.terrain_model:
         try:
             from gridsight_pipeline.terrain_model import build_terrain_model
@@ -270,6 +302,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             network_summary = Path(args.output) / "network_clearance_summary.csv"
             if network_summary.is_file():
                 summary_paths.append(network_summary)
+        if args.baseline_point_cloud:
+            change_summary = Path(args.output) / "vegetation_growth.csv"
+            if change_summary.is_file():
+                summary_paths.append(change_summary)
         if args.terrain_model:
             elevation_profile = Path(args.output) / "elevation_profile.csv"
             if elevation_profile.is_file():
