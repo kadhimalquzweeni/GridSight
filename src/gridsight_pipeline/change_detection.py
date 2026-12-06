@@ -12,7 +12,6 @@ import geopandas as gpd
 import laspy
 import numpy as np
 import pandas as pd
-import shapely
 from pyproj import CRS, Transformer
 from scipy.spatial import cKDTree
 from shapely.geometry import Point
@@ -35,7 +34,7 @@ def _read_survey(path, buffers, metric_crs, vegetation_classes, ground_class, ch
         if source_crs is None:
             raise ValueError(f"Survey point cloud must contain CRS metadata: {source}")
         transformer = Transformer.from_crs(source_crs, metric_crs, always_xy=True)
-        search_geometry = buffers.geometry.union_all()
+        search_geometry = buffers.unary_union
         for chunk in reader.chunk_iterator(chunk_size):
             points_read += len(chunk)
             classification = np.asarray(chunk.classification)
@@ -54,7 +53,7 @@ def _read_survey(path, buffers, metric_crs, vegetation_classes, ground_class, ch
             if not valid.any():
                 continue
             px, py, z, classes = px[valid], py[valid], z[valid], classes[valid]
-            inside = np.asarray(shapely.intersects(shapely.points(px, py), search_geometry))
+            inside = gpd.GeoSeries(gpd.points_from_xy(px, py), crs=metric_crs).intersects(search_geometry).to_numpy()
             if not inside.any():
                 continue
             values = np.column_stack((px[inside], py[inside], z[inside], classes[inside].astype(float)))
