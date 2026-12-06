@@ -230,6 +230,8 @@ public partial class MainWindow : Window
             if (errors.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
             var root = _repositoryRoot!;
             var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
+            var runner = new PythonPipelineRunner(workingDirectory);
+            await runner.EnsurePipelineAvailableAsync(options.PythonExecutable);
             var inputType = options.PointCloudPath is null ? "Vector" : "LiDAR";
             var inputPath = options.VegetationPath ?? options.PointCloudPath!;
             var outputDirectory = Path.IsPathRooted(options.OutputDirectory)
@@ -256,7 +258,6 @@ public partial class MainWindow : Window
             var exitCode = -1;
             try
             {
-                var runner = new PythonPipelineRunner(workingDirectory);
                 var result = await runner.RunAsync(options, _runCancellation.Token);
                 standardOutput = result.StandardOutput;
                 standardError = result.StandardError;
