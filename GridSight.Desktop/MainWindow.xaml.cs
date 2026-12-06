@@ -17,7 +17,6 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _runCancellation;
     private bool _isRunning;
     private Process? _terminalProcess;
-    private TaskCompletionSource<bool>? _terminalCommandCompletion;
     private bool _terminalCommandRunning;
 
     public MainWindow()
@@ -483,7 +482,6 @@ public partial class MainWindow : Window
             if (args.Data is not null)
                 Dispatcher.InvokeAsync(() => AppendTerminalOutput(args.Data));
         };
-        process.Exited += (_, _) => _terminalCommandCompletion?.TrySetResult(true);
 
         try
         {
@@ -522,13 +520,11 @@ public partial class MainWindow : Window
             if (echoCommand)
                 AppendTerminalOutput($"PS> {command}");
 
-            _terminalCommandCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
             // Signal completion through a temporary file instead of writing an internal
             // marker into PowerShell's output stream.
             var completionFile = Path.Combine(Path.GetTempPath(), $"gridsight-terminal-{Guid.NewGuid():N}.signal");
             var encodedPath = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(completionFile));
-            var signalCommand = $"$p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{encodedPath}')); [System.IO.File]::WriteAllText($p, 'complete')";
+            var signalCommand = $"& {{ $p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{encodedPath}')); [System.IO.File]::WriteAllText($p, 'complete') }}";
 
             try
             {
