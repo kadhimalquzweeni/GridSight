@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private GridSightConfiguration? _configuration;
     private IAnalysisRunRepository? _repository;
     private GridSightJobQueue? _jobQueue;
+    private GridSightWorkerLease? _workerLease;
     private CancellationTokenSource? _runCancellation;
     private bool _isRunning;
     private Process? _terminalProcess;
@@ -121,6 +122,11 @@ public partial class MainWindow : Window
             {
                 await _jobQueue.DisposeAsync();
                 _jobQueue = null;
+            }
+            if (_workerLease is not null)
+            {
+                await _workerLease.DisposeAsync();
+                _workerLease = null;
             }
             if (_repository is IAsyncDisposable disposable)
                 await disposable.DisposeAsync();
@@ -741,6 +747,7 @@ public partial class MainWindow : Window
         {
             _runCancellation?.Cancel();
             if (_jobQueue is not null) await _jobQueue.DisposeAsync();
+            if (_workerLease is not null) await _workerLease.DisposeAsync();
             if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
             _terminalProcess?.Dispose();
             if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
