@@ -233,6 +233,39 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
+    public async Task<string> GetFeaturesGeoJsonAsync(Guid runId, string? artifactFileName = null, string? geometryGeoJson = null, int limit = 5000, CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 10000) throw new ArgumentOutOfRangeException(nameof(limit), "Feature limit must be between 1 and 10000.");
+        if (!string.IsNullOrWhiteSpace(geometryGeoJson))
+        {
+            using var geometryDocument = JsonDocument.Parse(geometryGeoJson);
+            if (geometryDocument.RootElement.ValueKind != JsonValueKind.Object || !geometryDocument.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("A GeoJSON geometry object with a type is required.");
+        }
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        var spatialFilter = string.IsNullOrWhiteSpace(geometryGeoJson) ? string.Empty : " AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(@geometry), 4326))";
+        command.CommandText = $"""
+            SELECT jsonb_build_object(
+                'type', 'FeatureCollection',
+                'features', COALESCE(jsonb_agg(jsonb_build_object(
+                    'type', 'Feature', 'id', feature_id,
+                    'geometry', ST_AsGeoJSON(geometry)::jsonb, 'properties', properties
+                )), '[]'::jsonb))::text
+            FROM (
+                SELECT id AS feature_id, geometry, properties
+                FROM analysis_features
+                WHERE analysis_run_id=@runId
+                    AND (@artifact IS NULL OR artifact_file_name=@artifact){spatialFilter}
+                ORDER BY id LIMIT @limit
+            ) AS selected_features;
+            """;
+        command.Parameters.AddWithValue("runId", runId);
+        command.Parameters.AddWithValue("artifact", (object?)artifactFileName ?? DBNull.Value);
+        command.Parameters.AddWithValue("limit", limit);
+        if (!string.IsNullOrWhiteSpace(geometryGeoJson)) command.Parameters.AddWithValue("geometry", geometryGeoJson);
+        return (string)(await command.ExecuteScalarAsync(cancellationToken) ?? "{\\"type\\":\\"FeatureCollection\\",\\"features\\":[]}");
+    }
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
 
     public async Task SaveJobAsync(GridSightPersistedJob job, CancellationToken cancellationToken = default)
