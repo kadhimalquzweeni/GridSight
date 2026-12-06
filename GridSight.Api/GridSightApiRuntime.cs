@@ -45,7 +45,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         _workerLease = await GridSightWorkerLease.AcquireAsync(_jobRepository, cancellationToken);
         await _repository.MarkInterruptedRunsAsync(DateTimeOffset.UtcNow, cancellationToken);
         _queue = new GridSightJobQueue(ExecuteAnalysisAsync, maxConcurrentJobs: 1,
-            maxQueuedJobs: 100, persistence: _jobRepository);
+            maxQueuedJobs: 100, persistence: _jobRepository, externalStopToken: _workerLease.LostToken);
         await _queue.InitializeAsync(cancellationToken);
     }
 
