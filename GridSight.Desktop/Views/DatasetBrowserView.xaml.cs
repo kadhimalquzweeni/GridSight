@@ -352,6 +352,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
             if (_client is null) throw new InvalidOperationException("Connect to the GridSight API first.");
             if (_corridor is null) throw new InvalidOperationException("Choose a Corridor dataset using Set as corridor.");
             if (_vegetation is null && _pointCloud is null) throw new InvalidOperationException("Choose a Vegetation or PointCloud dataset.");
+            _pointCloud = current;
             var request = new DatasetAnalysisRequest
             {
                 CorridorDatasetId = _corridor.Id,
@@ -492,7 +493,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
                     item.FileName.Equals("vegetation_change_model.json", StringComparison.OrdinalIgnoreCase));
                 if (changeModel is not null && changeModel.SizeBytes <= 64L * 1024 * 1024)
                 {
-                    var currentDatasetId = _pointCloud?.Id ?? _selected?.Id;
+                    var currentDatasetId = _selected?.Id;
                     if (currentDatasetId.HasValue)
                     {
                         var previewDirectory = Path.Combine(
@@ -502,7 +503,9 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
                         var modelPath = Path.Combine(previewDirectory, "vegetation_change_model.json");
                         await _client.DownloadArtifactAsync(runId, changeModel.FileName, modelPath);
                         var previewPath = Path.Combine(previewDirectory, "point_cloud_preview.ply");
-                        if (File.Exists(previewPath)) PointCloudPreviewReady?.Invoke(previewPath);
+                        if (!File.Exists(previewPath))
+                            await _client.DownloadPointCloudPreviewAsync(currentDatasetId.Value, previewPath, 100_000);
+                        PointCloudPreviewReady?.Invoke(previewPath);
                         CatalogueStatusText.Text = "Repeat-survey change model loaded into the 3D viewer.";
                     }
                 }
