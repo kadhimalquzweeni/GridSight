@@ -81,4 +81,22 @@ public sealed class SqliteAnalysisRunRepositoryTests
         catch (IOException) { }
     }
 
+
+    [Fact]
+    public async Task WorkerLeasePreventsDesktopAndApiFromRunningTheQueueTogether()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"gridsight-worker-{Guid.NewGuid():N}", "runs.db");
+        var repository = new SqliteAnalysisRunRepository(databasePath);
+        await repository.InitializeAsync();
+        await using (var first = await GridSightWorkerLease.AcquireAsync(repository))
+        {
+            Assert.True(first.IsHeld);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => GridSightWorkerLease.AcquireAsync(repository));
+        }
+        await using var second = await GridSightWorkerLease.AcquireAsync(repository);
+        Assert.True(second.IsHeld);
+        try { Directory.Delete(Path.GetDirectoryName(databasePath)!, recursive: true); }
+        catch (IOException) { }
+    }
+
 }
