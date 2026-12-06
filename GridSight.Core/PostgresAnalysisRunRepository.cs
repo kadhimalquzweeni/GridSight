@@ -64,6 +64,11 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
                 options_json JSONB NOT NULL
             );
             CREATE INDEX IF NOT EXISTS ix_analysis_jobs_submitted ON analysis_jobs(submitted_at_utc DESC);
+            CREATE TABLE IF NOT EXISTS application_worker_lease (
+                singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+                owner_id TEXT NOT NULL,
+                lease_expires_at_utc TIMESTAMPTZ NOT NULL
+            );
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -293,4 +298,34 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+
+    public async Task<bool> TryAcquireWorkerLeaseAsync(string ownerId, DateTimeOffset nowUtc, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO application_worker_lease (singleton_id, owner_id, lease_expires_at_utc) VALUES (1, @owner, @expires) ON CONFLICT(singleton_id) DO UPDATE SET owner_id=EXCLUDED.owner_id, lease_expires_at_utc=EXCLUDED.lease_expires_at_utc WHERE application_worker_lease.lease_expires_at_utc <= @now OR application_worker_lease.owner_id=@owner;";
+        command.Parameters.AddWithValue("owner", ownerId);
+        command.Parameters.AddWithValue("expires", expiresAtUtc);
+        command.Parameters.AddWithValue("now", nowUtc);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
+    public async Task<bool> RenewWorkerLeaseAsync(string ownerId, DateTimeOffset expiresAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE application_worker_lease SET lease_expires_at_utc=@expires WHERE singleton_id=1 AND owner_id=@owner;";
+        command.Parameters.AddWithValue("owner", ownerId);
+        command.Parameters.AddWithValue("expires", expiresAtUtc);
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
+    public async Task ReleaseWorkerLeaseAsync(string ownerId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM application_worker_lease WHERE singleton_id=1 AND owner_id=@owner;";
+        command.Parameters.AddWithValue("owner", ownerId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
 }
