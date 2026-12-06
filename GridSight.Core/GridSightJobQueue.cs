@@ -225,11 +225,18 @@ public sealed class GridSightJobQueue : IAsyncDisposable
 
     private void StopForExternalReason()
     {
-        _shutdown.Cancel();
+        try { _shutdown.Cancel(); }
+        catch (ObjectDisposedException) { return; }
         _channel.Writer.TryComplete();
         foreach (var entry in _jobs.Values)
-            if (entry.State == GridSightJobState.Running)
-                entry.Cancellation.Cancel();
+        {
+            lock (_sync)
+            {
+                if (entry.State != GridSightJobState.Running) continue;
+                try { entry.Cancellation.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
     }
 
     private async Task WorkerAsync()
