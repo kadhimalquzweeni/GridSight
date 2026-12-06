@@ -31,12 +31,17 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="PS &gt;" FontFamily="Consolas" FontSize="13" Foreground="{StaticResource AccentBrush}"
-                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                           VerticalAlignment="Top" Margin="0,10,10,0"/>
                                 <TextBox x:Name="TerminalCommandBox" Grid.Column="1" FontFamily="Consolas" FontSize="12"
-                                         ToolTip="Enter a PowerShell command and press Enter"/>
-                                <Button x:Name="TerminalRunButton" Grid.Column="2" Content="Run Command" Width="116"
+                                         AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         MinHeight="84" MaxHeight="160" Padding="10"
+                                         VerticalContentAlignment="Top"
+                                         ToolTip="Paste or type a multi-line PowerShell script. Press Ctrl+Enter or Run Script to execute it."/>
+                                <Button x:Name="TerminalRunButton" Grid.Column="2" Content="Run Script" Width="116"
                                         Background="#263B48" Foreground="#FFFFFF" BorderBrush="#39B6A5"
-                                        BorderThickness="1" FontWeight="Bold" Margin="10,0,0,0"/>
+                                        BorderThickness="1" FontWeight="Bold" Margin="10,0,0,0"
+                                        VerticalAlignment="Bottom"/>
                             </Grid>
                         </Grid>
                     </Border>
