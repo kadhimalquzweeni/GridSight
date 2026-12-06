@@ -14,7 +14,7 @@
                     <Button Content="Reset view" Width="100" Click="ResetView_Click"/>
                     <Button Content="Open PLY" Width="92" Margin="8,0,0,0" Click="OpenPly_Click"/>
                     <Button Content="Open network" Width="112" Margin="8,0,0,0" Click="OpenNetwork_Click"/>
-                    <Button Content="Open terrain" Width="104" Margin="8,0,0,0" Click="OpenTerrain_Click"/>
+                    <Button Content="Open terrain" Width="104" Margin="8,0,0,0" Click="OpenTerrain_Click"/>\n                    <Button Content="Open changes" Width="112" Margin="8,0,0,0" Click="OpenChanges_Click"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -28,7 +28,7 @@
                     <StackPanel>
                         <TextBlock Text="LAYERS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"/>
                         <CheckBox Content="Ground returns" IsChecked="True" Foreground="#C3CDD5" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="ground"/>
-                        <CheckBox Content="Vegetation observations" IsChecked="True" Foreground="#69C98D" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="vegetation"/>
+                        <CheckBox Content="Vegetation observations" IsChecked="True" Foreground="#69C98D" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="vegetation"/>\n                        <CheckBox Content="Survey changes" IsChecked="True" Foreground="#E6B85A" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="changes"/>
                         <CheckBox Content="Support structures" IsChecked="True" Foreground="#C2CDD6" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="supports"/>
                         <CheckBox Content="Conductor phases" IsChecked="True" Foreground="#5CCBDD" Margin="0,0,0,8" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="conductors"/>
                         <CheckBox Content="Terrain surface" IsChecked="True" Foreground="#65B5A4" Margin="0,0,0,14" Checked="Layer_Changed" Unchecked="Layer_Changed" Tag="terrain"/>
