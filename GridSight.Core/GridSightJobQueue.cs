@@ -27,8 +27,8 @@ public sealed record GridSightJobSnapshot(
 public sealed record GridSightJobResult(bool Succeeded, string? Error = null);
 
 /// <summary>
-/// Bounded-concurrency in-process job scheduler. The executor owns persistence and
-/// domain-specific execution; the queue owns lifecycle, cancellation and scheduling.
+/// Bounded-concurrency job scheduler with optional durable lifecycle persistence.
+/// The executor owns domain-specific execution; the queue owns scheduling, recovery and cancellation.
 /// </summary>
 public sealed class GridSightJobQueue : IAsyncDisposable
 {
