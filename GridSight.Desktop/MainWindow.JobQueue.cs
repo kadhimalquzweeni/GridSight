@@ -15,6 +15,7 @@ public partial class MainWindow
             maxQueuedJobs: 50, persistence: jobRepository);
         await _jobQueue.InitializeAsync();
         _jobQueue.JobChanged += JobQueue_JobChanged;
+        JobsGridRefresh();
     }
 
     private async Task QueueAnalysisAsync()
