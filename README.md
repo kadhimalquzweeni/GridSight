@@ -287,6 +287,26 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 
 The option requires `--point-cloud` and a successful LiDAR analysis output containing `z_coordinate` vegetation attributes. The source LAS must include ground returns using the configured ground class (class 2 by default); its Z values are assumed to be metres. Conductor proximity is calculated in the corridor's projected metric CRS using a sampled 3D KD-tree; the summary records the method and descriptive bands. The desktop LiDAR workflow enables this model automatically and loads its structures and three coloured conductor phases over the point cloud.
 
+## Milestone 20: Repeat-survey vegetation growth and change detection
+
+The repeat-survey workflow compares baseline and current LAS/LAZ surveys of the same corridor. Both surveys are transformed to the corridor's local projected CRS, vegetation heights are estimated against each survey's own nearby class-2 ground returns, and median height and return counts are aggregated into fixed metric grid cells. A cell is compared only when both surveys contain ground returns in that cell. This is a basic coverage guard, not full survey-quality validation.
+
+Comparable cells are classified as new, removed, growth, reduction or stable. Annualised height change is calculated from the supplied ISO survey dates. Height values and rates retain source LAS Z units. Outputs are vegetation_changes.geojson, vegetation_growth.csv, vegetation_change_summary.json and vegetation_change_model.json. Grid cells are spatial aggregates, not tracked individual trees.
+
+Generate a controlled repeat survey from the synthetic baseline:
+
+```powershell
+python scripts/create_repeat_survey.py --baseline sample-data/corridor_lidar_sample.las --output sample-data/corridor_lidar_repeat.las
+```
+
+Run the comparison:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_repeat.las --baseline-point-cloud sample-data/corridor_lidar_sample.las --baseline-survey-date 2025-01-01 --survey-date 2026-01-01 --output output --buffer-meters 25 --change-cell-size-metres 2 --change-height-threshold-source-units 0.5
+```
+
+Survey dates must be valid ISO dates and the current survey must be later than the baseline. Both point clouds need CRS metadata and compatible horizontal coordinates and vertical datum/units. Horizontal coordinates are transformed; vertical datums and units are not inferred or converted. New/removed labels describe observed cell occupancy where both surveys have ground coverage, not confirmed biological planting or removal. Educational output only; never use it for engineering, vegetation-management or electrical-safety decisions.
+
 ## Roadmap
 
 1. Python GeoJSON pipeline, validation, logging and tests.
@@ -300,7 +320,7 @@ The option requires `--point-cloud` and a successful LiDAR analysis output conta
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.\n16. Repeat-survey vegetation change detection and growth summaries.
 
 
 ## Milestone 13: Windows desktop GIS workspace
