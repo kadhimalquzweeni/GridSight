@@ -78,7 +78,7 @@ public partial class MapView : System.Windows.Controls.UserControl
             MapStatusText.Text += "  •  " + string.Join("  •  ", errors);
     }
 
-    private void MapCanvas_FeatureSelected(object? sender, Controls.MapFeatureSelectionEventArgs? e)
+    private void MapCanvas_FeatureSelected(object? sender, GridSight.Desktop.Controls.MapFeatureSelectionEventArgs? e)
     {
         if (e is null)
         {
