@@ -379,3 +379,10 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 ```
 
 Raster resolution and horizontal interpolation distances are expressed in metres in the projected analysis CRS. Elevation values preserve the LAS/LAZ source Z units; the pipeline does not infer or convert vertical datums or units. IDW is a practical interpolation for this educational sample, not a substitute for a classified and quality-controlled survey DTM. Terrain, support and conductor profile values are illustrative and must not be used for real-world engineering, asset clearance or electrical safety decisions.
+
+
+## Milestone 21: Background job scheduling foundation
+
+GridSight.Core includes a bounded in-process job scheduler with configurable concurrency, a bounded waiting queue, queued/running/succeeded/failed/cancelled states, progress-stage notifications, cancellation, retry-as-new-job, and output-directory reservations. The desktop processing console now streams Python output and estimates pipeline stages while the current analysis is running. See [Background job scheduling](docs/BACKGROUND-JOBS.md) for the scheduler execution contract and current durability boundary.
+
+The scheduler is an in-memory lifecycle component; queued jobs are not recovered after a forced process termination yet. Durable job persistence, desktop queue management, and restart reconciliation remain follow-up work.
