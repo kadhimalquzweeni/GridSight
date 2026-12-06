@@ -101,7 +101,20 @@ public sealed class PythonPipelineRunner(string workingDirectory)
             startInfo.ArgumentList.Add("--ground-class");
             startInfo.ArgumentList.Add(options.GroundClass.ToString(CultureInfo.InvariantCulture));
             startInfo.ArgumentList.Add("--ground-search-distance");
-            startInfo.ArgumentList.Add(options.GroundSearchDistance.ToString("R", CultureInfo.InvariantCulture));\n            if (!string.IsNullOrWhiteSpace(options.BaselinePointCloudPath))\n            {\n                startInfo.ArgumentList.Add("--baseline-point-cloud");\n                startInfo.ArgumentList.Add(options.BaselinePointCloudPath);\n                startInfo.ArgumentList.Add("--baseline-survey-date");\n                startInfo.ArgumentList.Add(options.BaselineSurveyDate!);\n                startInfo.ArgumentList.Add("--survey-date");\n                startInfo.ArgumentList.Add(options.SurveyDate!);\n                startInfo.ArgumentList.Add("--change-cell-size-metres");\n                startInfo.ArgumentList.Add(options.ChangeCellSizeMetres.ToString("R", CultureInfo.InvariantCulture));\n                startInfo.ArgumentList.Add("--change-height-threshold-source-units");\n                startInfo.ArgumentList.Add(options.ChangeHeightThresholdSourceUnits.ToString("R", CultureInfo.InvariantCulture));\n            }
+            startInfo.ArgumentList.Add(options.GroundSearchDistance.ToString("R", CultureInfo.InvariantCulture));
+            if (!string.IsNullOrWhiteSpace(options.BaselinePointCloudPath))
+            {
+                startInfo.ArgumentList.Add("--baseline-point-cloud");
+                startInfo.ArgumentList.Add(options.BaselinePointCloudPath);
+                startInfo.ArgumentList.Add("--baseline-survey-date");
+                startInfo.ArgumentList.Add(options.BaselineSurveyDate!);
+                startInfo.ArgumentList.Add("--survey-date");
+                startInfo.ArgumentList.Add(options.SurveyDate!);
+                startInfo.ArgumentList.Add("--change-cell-size-metres");
+                startInfo.ArgumentList.Add(options.ChangeCellSizeMetres.ToString("R", CultureInfo.InvariantCulture));
+                startInfo.ArgumentList.Add("--change-height-threshold-source-units");
+                startInfo.ArgumentList.Add(options.ChangeHeightThresholdSourceUnits.ToString("R", CultureInfo.InvariantCulture));
+            }
         }
 
         startInfo.ArgumentList.Add("--output");
