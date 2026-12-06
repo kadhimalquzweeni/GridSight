@@ -10,20 +10,20 @@
                         <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,12,0" Padding="18">
                             <StackPanel>
                                 <TextBlock Text="TOTAL ANALYSIS RUNS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="TotalRunsText" Text="—" FontSize="29" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                            </StackPanel>
+                    <TextBlock x:Name="TotalRunsText" Text="—" FontSize="29" FontWeight="SemiBold" Height="36"/>
+                </StackPanel>
                         </Border>
                         <Border Grid.Column="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,12,0" Padding="18">
                             <StackPanel>
                                 <TextBlock Text="LATEST RUN STATUS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="LatestStatusText" Text="No runs yet" FontSize="22" FontWeight="SemiBold" Margin="0,11,0,0"/>
-                            </StackPanel>
+                    <TextBlock x:Name="LatestStatusText" Text="No runs yet" FontSize="22" FontWeight="SemiBold" Height="37"/>
+                </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="18">
                             <StackPanel>
                                 <TextBlock Text="ACTIVE DATA STORE" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="ProviderText" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,11,0,0"/>
-                            </StackPanel>
+                    <TextBlock x:Name="ProviderText" Text="—" FontSize="22" FontWeight="SemiBold" Height="36"/>
+                </StackPanel>
                         </Border>
                     </Grid>
                     <Grid Grid.Row="1">
