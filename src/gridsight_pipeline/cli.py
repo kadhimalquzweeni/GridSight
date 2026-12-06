@@ -48,7 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pole-spacing-metres", type=float, default=150.0, help="Synthetic support spacing (default: 150 m)")
     parser.add_argument("--conductor-height-metres", type=float, default=18.0, help="Synthetic conductor support height (default: 18 m)")
     parser.add_argument("--conductor-sag-metres", type=float, default=3.0, help="Synthetic conductor sag (default: 3 m)")
-    parser.add_argument("--conductor-lateral-offset-metres", type=float, default=3.0, help="Synthetic phase lateral offset (default: 3 m)")\n    parser.add_argument("--priority-review-distance-metres", type=float, default=5.0, help="Illustrative work-planning review band (default: 5 m)")\n    parser.add_argument("--planned-review-distance-metres", type=float, default=10.0, help="Illustrative work-planning monitor band (default: 10 m)")
+    parser.add_argument("--conductor-lateral-offset-metres", type=float, default=3.0, help="Synthetic phase lateral offset (default: 3 m)")
+    parser.add_argument("--priority-review-distance-metres", type=float, default=5.0, help="Illustrative work-planning review band (default: 5 m)")
+    parser.add_argument("--planned-review-distance-metres", type=float, default=10.0, help="Illustrative work-planning monitor band (default: 10 m)")
     parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum ground-reference distance in metres (default: 10)")
     parser.add_argument(
         "--chunk-size", type=int, default=100_000,
@@ -201,7 +203,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.info("Network assets: %s", network_result["assets_path"])
             logging.info("Network model for desktop viewer: %s", network_result["model_path"])
             logging.info("3D clearance observations: %s", network_result["clearance_path"])
-            logging.info("Network clearance summary: %s", network_result["summary_path"])\n\n            from gridsight_pipeline.work_planning import assess_span_work_plan\n            work_plan_result = assess_span_work_plan(\n                network_result["model_path"], network_result["assets_path"], args.output,\n                priority_review_distance_metres=args.priority_review_distance_metres,\n                planned_review_distance_metres=args.planned_review_distance_metres,\n            )\n            logging.info("Span-level clearance observations: %s", work_plan_result["observations_csv_path"])\n            logging.info("Prioritised vegetation work plan: %s", work_plan_result["work_plan_csv_path"])\n            logging.info("Span risk summary: %s", work_plan_result["summary_csv_path"])\n            logging.info("Work plan GeoJSON: %s", work_plan_result["work_plan_geojson_path"])
+            logging.info("Network clearance summary: %s", network_result["summary_path"])
+
+            from gridsight_pipeline.work_planning import assess_span_work_plan
+            work_plan_result = assess_span_work_plan(
+                network_result["model_path"], network_result["assets_path"], args.output,
+                priority_review_distance_metres=args.priority_review_distance_metres,
+                planned_review_distance_metres=args.planned_review_distance_metres,
+            )
+            logging.info("Span-level clearance observations: %s", work_plan_result["observations_csv_path"])
+            logging.info("Prioritised vegetation work plan: %s", work_plan_result["work_plan_csv_path"])
+            logging.info("Span risk summary: %s", work_plan_result["summary_csv_path"])
+            logging.info("Work plan GeoJSON: %s", work_plan_result["work_plan_geojson_path"])
         except Exception:
             logging.exception("Synthetic network modelling failed")
             return 1
