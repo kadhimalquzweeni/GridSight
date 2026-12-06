@@ -42,7 +42,7 @@ public static class ApiEndpoints
         {
             var take = limit ?? 100;
             if (take is < 1 or > 500) return Results.BadRequest(new { error = "Limit must be between 1 and 500." });
-            var jobs = runtime.Queue.GetJobs().Take(take).Select(JobResponse.From).ToArray();
+            var jobs = runtime.Queue.GetJobs().Take(take).Select(job => JobResponse.From(job)).ToArray();
             return Results.Ok(jobs);
         });
 
