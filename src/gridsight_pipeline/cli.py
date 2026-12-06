@@ -40,6 +40,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run PDAL statistics on the input LAS/LAZ and write pdal_summary.json",
     )
     parser.add_argument(
+        "--desktop-preview", action="store_true",
+        help="Write a sampled classification-coloured PLY for the native GridSight desktop viewer",
+    )
+    parser.add_argument(
         "--open3d-preview",
         action="store_true",
         help="Export a classification-coloured, sampled Open3D PLY preview",
@@ -78,7 +82,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     uses_point_cloud_tools = (
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
-    if uses_point_cloud_tools and not args.point_cloud:
+    if (uses_point_cloud_tools or args.desktop_preview) and not args.point_cloud:
         build_parser().error("PDAL and Open3D options require --point-cloud")
 
     if args.orchestrated:
@@ -146,6 +150,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.info("Found %d observations inside the illustrative buffer.", match_count)
     logging.info("GeoJSON output: %s", geojson_path)
     logging.info("Summary output: %s", csv_path)
+
+    if args.point_cloud and args.desktop_preview:
+        try:
+            from gridsight_pipeline.point_cloud_tools import create_desktop_preview
+            preview_path, preview_metrics = create_desktop_preview(
+                args.point_cloud, Path(args.output) / "point_cloud_preview.ply",
+                max_points=100_000, chunk_size=args.chunk_size,
+            )
+            logging.info("Desktop 3D preview: %s", preview_path)
+            logging.info("Desktop 3D preview metrics: %s", preview_metrics)
+        except Exception:
+            logging.exception("Could not create the native desktop point-cloud preview")
+            return 1
 
     if args.point_cloud and uses_point_cloud_tools:
         try:
