@@ -210,6 +210,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.info("Elevation profile: %s", terrain_result["profile_path"])
             logging.info("Terrain model for desktop viewer: %s", terrain_result["viewer_path"])
             logging.info("Terrain summary: %s", terrain_result["summary_path"])
+            logging.info("Terrain summary CSV: %s", terrain_result["summary_csv_path"])
         except Exception:
             logging.exception("Terrain modelling failed")
             return 1
@@ -273,6 +274,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             elevation_profile = Path(args.output) / "elevation_profile.csv"
             if elevation_profile.is_file():
                 summary_paths.append(elevation_profile)
+            terrain_summary = Path(args.output) / "terrain_summary.csv"
+            if terrain_summary.is_file():
+                summary_paths.append(terrain_summary)
         map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output, summary_paths)
     except Exception:
         logging.exception("Could not generate the visual report")
