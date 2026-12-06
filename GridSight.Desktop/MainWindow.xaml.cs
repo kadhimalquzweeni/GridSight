@@ -215,8 +215,6 @@ public partial class MainWindow : Window
         catch
         {
             if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
-        if (_ownsInstanceMutex) _instanceMutex?.ReleaseMutex();
-        _instanceMutex?.Dispose();
             _repository = null;
             throw;
         }
