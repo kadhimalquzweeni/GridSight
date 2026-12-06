@@ -17,7 +17,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button x:Name="CorridorLayerButton" Content="●  Corridor" Width="112" Background="#244B4A" BorderBrush="#39B6A5" Margin="0,0,8,0" Click="CorridorLayerButton_Click"/>
                     <Button x:Name="ObservationLayerButton" Content="●  Observations" Width="132" Background="#4A3825" BorderBrush="#D69A50" Margin="0,0,8,0" Click="ObservationLayerButton_Click"/>
-                    <Button x:Name="WorkPlanLayerButton" Content="●  Work plan" Width="112" Background="#4A2927" BorderBrush="#E56F5B" Margin="0,0,16,0" Click="WorkPlanLayerButton_Click"/>
+                    <Button x:Name="WorkPlanLayerButton" Content="●  Work plan" IsEnabled="False" Width="112" Background="#4A2927" BorderBrush="#E56F5B" Margin="0,0,16,0" Click="WorkPlanLayerButton_Click"/>
                     <Button Content="−" Width="38" Margin="0,0,6,0" Click="ZoomOutButton_Click"/>
                     <Button Content="+" Width="38" Margin="0,0,6,0" Click="ZoomInButton_Click"/>
                     <Button Content="Fit" Width="62" Margin="0" Click="FitButton_Click"/>
