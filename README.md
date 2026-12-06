@@ -270,6 +270,23 @@ dotnet run --project GridSight.Api
 
 Spatial feature endpoints require PostgreSQL/PostGIS; job, history and artifact endpoints also work with SQLite. The API is a single-worker integration host, not a distributed task broker. All network/vegetation proximity outputs retain their educational-prototype limitations and must not be used for real electrical safety or vegetation-management decisions.
 
+## Milestone 24: Automated geospatial data ingestion
+
+GridSight.Api can now ingest corridor GeoJSON, vegetation GeoJSON and LAS/LAZ point-cloud surveys directly over HTTP. Uploads use raw request bodies streamed to disk in bounded chunks rather than multipart form buffering, allowing large point-cloud files without loading them into application memory.
+
+Each uploaded source is stored beneath data/datasets by default and recorded in a persistent JSON catalogue. Metadata includes a stable dataset ID, dataset type, display name, original filename, version, upload timestamp, optional survey date, byte size and SHA-256 digest. GeoJSON feature counts and LAS/LAZ point counts are extracted during ingestion. Re-uploading a dataset with the same type and display name creates a new version instead of overwriting the earlier survey.
+
+Ingestion validates GeoJSON FeatureCollection structure and LAS/LAZ signatures, supported versions, point formats, header/record lengths, point counts and compression/extension consistency. Upload limits are 512 MiB for GeoJSON and 20 GiB for LAS/LAZ. The existing Python pipeline remains responsible for full CRS, geometry and geospatial analysis validation.
+
+New endpoints:
+- POST /api/v1/datasets/{datasetType} – streamed upload. Required header: X-GridSight-File-Name; optional headers: X-GridSight-Dataset-Name and X-GridSight-Survey-Date (YYYY-MM-DD).
+- GET /api/v1/datasets and GET /api/v1/datasets/{datasetId} – list and inspect registered datasets.
+- GET /api/v1/datasets/{datasetId}/content – download the original source with HTTP range support.
+
+Analysis submissions can use corridorDatasetId, vegetationDatasetId, pointCloudDatasetId and baselinePointCloudDatasetId instead of filesystem paths. Survey dates are inherited from registered point-cloud metadata when repeat-survey dates are not supplied explicitly. Existing input-path submissions remain supported. See docs/REST-API.md for PowerShell upload and analysis examples.
+
+The dataset catalogue and uploaded source files are stored separately from the SQLite/PostgreSQL job and run database. Back up both storage locations. Dataset uploads are raw request-body uploads; any reverse proxy in front of the API must allow the intended request size and duration.
+
 ## Project layout
 
 ```text
@@ -354,6 +371,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 16. Repeat-survey vegetation change detection and growth summaries.
 17. Persistent job management with startup recovery, interrupted-run reconciliation and isolated retries.
 18. ASP.NET Core REST API for authenticated job submission, status, cancellation, retry, run history, artifact downloads and PostGIS feature queries.
+19. Streamed GeoJSON/LAS/LAZ ingestion, file integrity checks, persistent dataset catalogue, survey versioning and reusable dataset IDs.
 
 ## Milestone 13: Windows desktop GIS workspace
 
