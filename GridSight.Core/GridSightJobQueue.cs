@@ -59,6 +59,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     private readonly Task[] _workers;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly object _sync = new();
+    private readonly SemaphoreSlim _persistenceGate = new(1, 1);
     private bool _disposed;
 
     public event EventHandler<GridSightJobSnapshot>? JobChanged;
@@ -127,8 +128,11 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     }
 
     public IReadOnlyList<GridSightJobSnapshot> GetJobs()
-        => _jobs.Values.Select(entry => entry.Snapshot())
-            .OrderByDescending(job => job.SubmittedAtUtc).ToArray();
+    {
+        lock (_sync)
+            return _jobs.Values.Select(entry => entry.Snapshot())
+                .OrderByDescending(job => job.SubmittedAtUtc).ToArray();
+    }
 
     public async Task<Guid> SubmitAsync(GridSightJobOptions options, CancellationToken cancellationToken = default)
     {
