@@ -12,6 +12,14 @@ public sealed class GridSightJobQueueTests
         OutputDirectory = output
     };
 
+    private static async Task WaitForStateAsync(GridSightJobQueue queue, Guid id, GridSightJobState state)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (queue.GetJobs().Single(job => job.Id == id).State != state && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        Assert.Equal(state, queue.GetJobs().Single(job => job.Id == id).State);
+    }
+
     [Fact]
     public async Task SubmittedJobRunsAndPublishesCompletion()
     {
