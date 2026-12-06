@@ -85,7 +85,7 @@ def test_desktop_preview_exports_native_binary_ply_without_open3d(tmp_path):
     assert b"property double x" in header
     assert b"property uchar classification" in header
     assert metrics == {"source_points": 5, "preview_points": 3, "sampling_stride": 2}
-    assert len(payload) == 3 * 27
+    assert len(payload) == 3 * 28
     vertices = np.frombuffer(payload, dtype=[
         ("x", "<f8"), ("y", "<f8"), ("z", "<f8"),
         ("red", "u1"), ("green", "u1"), ("blue", "u1"),
