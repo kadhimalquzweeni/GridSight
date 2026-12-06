@@ -16,7 +16,16 @@ public sealed record GridSightDataset(
     DateOnly? SurveyDate,
     int Version,
     long? FeatureCount,
-    ulong? PointCount,\n    DatasetSpatialMetadata? SpatialMetadata);\n\npublic sealed record DatasetSpatialMetadata(\n    string CoordinateReferenceSystem,\n    string HorizontalUnits,\n    double MinX, double MinY, double MaxX, double MaxY,\n    double? MinZ, double? MaxZ,\n    string ExtentType);
+    ulong? PointCount,
+    DatasetSpatialMetadata? SpatialMetadata);
+
+public sealed record DatasetSpatialMetadata(
+    string CoordinateReferenceSystem,
+    string HorizontalUnits,
+    string VerticalUnits,
+    double MinX, double MinY, double MaxX, double MaxY,
+    double? MinZ, double? MaxZ,
+    string ExtentType);
 
 public sealed class DatasetUploadTooLargeException(string message) : Exception(message);
 
