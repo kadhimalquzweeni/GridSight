@@ -59,7 +59,7 @@ public partial class MainWindow : Window
             _repositoryRoot = FindRepositoryRoot();
             _configurationPath = Path.Combine(_repositoryRoot, "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
-            InitializeJobQueue();
+            await InitializeJobQueueAsync();
             AnalysisView.CorridorPathBox.Text = _configuration.Job.CorridorPath;
             AnalysisView.InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
             AnalysisView.InputTypeCombo.SelectedIndex = string.IsNullOrWhiteSpace(_configuration.Job.VegetationPath) ? 1 : 0;
@@ -682,7 +682,7 @@ public partial class MainWindow : Window
         return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
     }
 
-    private void CancelRun_Click(object sender, RoutedEventArgs e) => CancelQueuedJob();
+    private async void CancelRun_Click(object sender, RoutedEventArgs e) => await CancelQueuedJobAsync();
 
     private void OpenOutputFolder_Click(object sender, RoutedEventArgs e)
     {
