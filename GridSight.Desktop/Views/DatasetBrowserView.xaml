@@ -34,7 +34,8 @@
                                 <ComboBoxItem Content="Vegetation"/>
                                 <ComboBoxItem Content="PointCloud"/>
                             </ComboBox>
-                            <TextBox x:Name="NameFilterBox" Width="145" Height="30" ToolTip="Filter by dataset name" TextChanged="NameFilterBox_TextChanged"/>
+                            <TextBox x:Name="NameFilterBox" Width="145" Height="30" ToolTip="Filter by dataset name" Margin="0,0,6,0"/>
+                            <Button Content="Apply" Width="62" Height="30" Padding="6,3" Click="ApplyFilter_Click"/>
                         </StackPanel>
                     </DockPanel>
                     <DataGrid x:Name="DatasetsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
@@ -49,10 +50,22 @@
                     <StackPanel Grid.Row="2" Margin="0,10,0,0">
                         <TextBlock x:Name="CatalogueStatusText" Text="Connect to the GridSight API to load datasets." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/>
                         <WrapPanel Margin="0,9,0,0">
-                            <Button Content="Set as corridor" Margin="0,0,6,0" Padding="9,5" Click="SetCorridor_Click"/>
-                            <Button Content="Set as vegetation" Margin="0,0,6,0" Padding="9,5" Click="SetVegetation_Click"/>
-                            <Button Content="Set as point cloud" Padding="9,5" Click="SetPointCloud_Click"/>
+                            <Button Content="Set as corridor" Margin="0,0,6,6" Padding="9,5" Click="SetCorridor_Click"/>
+                            <Button Content="Set as vegetation" Margin="0,0,6,6" Padding="9,5" Click="SetVegetation_Click"/>
+                            <Button Content="Set as point cloud" Margin="0,0,6,6" Padding="9,5" Click="SetPointCloud_Click"/>
+                            <Button Content="Clear assignments" Margin="0,0,6,6" Padding="9,5" Click="ClearAssignments_Click"/>
                         </WrapPanel>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="70"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Buffer (m)" VerticalAlignment="Center" FontSize="11" Margin="0,0,7,0"/>
+                            <TextBox x:Name="BufferMetersBox" Grid.Column="1" Text="25" Height="30" Padding="6,4"/>
+                            <TextBlock x:Name="AnalysisSelectionText" Grid.Column="3" Text="Corridor: none  •  Input: none" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="10,0,6,0" TextTrimming="CharacterEllipsis"/>
+                            <Button Grid.Column="4" Content="Submit analysis" Padding="10,5" Click="SubmitAnalysis_Click"/>
+                        </Grid>
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock x:Name="CurrentJobText" Text="No API job submitted" Foreground="{StaticResource MutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="RefreshJobButton" DockPanel.Dock="Right" Content="Refresh job" Padding="8,3" Height="26" Click="RefreshJob_Click" IsEnabled="False"/>
+                        </DockPanel>
                     </StackPanel>
                 </Grid>
             </Border>
