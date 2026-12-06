@@ -301,6 +301,8 @@ def build_terrain_model(
     }
     summary_path = output / "terrain_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    summary_csv_path = output / "terrain_summary.csv"
+    pd.DataFrame([summary]).to_csv(summary_csv_path, index=False)
 
     # A compact grid in source LAS horizontal coordinates is consumed by the native 3D viewer.
     viewer_rows = np.unique(np.linspace(0, rows - 1, min(rows, VIEWER_GRID_LIMIT)).astype(int))
@@ -345,6 +347,7 @@ def build_terrain_model(
         "raster_path": raster_path,
         "profile_path": profile_path,
         "summary_path": summary_path,
+        "summary_csv_path": summary_csv_path,
         "viewer_path": viewer_path,
         "profile_samples": len(profile),
         "valid_cells": summary["valid_raster_cells"],
