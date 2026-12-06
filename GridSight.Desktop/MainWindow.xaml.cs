@@ -308,7 +308,9 @@ public partial class MainWindow : Window
             DashboardView.LatestStatusText.Text = runs.FirstOrDefault()?.Status ?? "No runs yet";
             DashboardView.ProviderText.Text = _configuration!.DatabaseProvider;
             DashboardView.RecentRunsList.ItemsSource = runs.Take(6).ToArray();
-            DatabaseStatusText.Text = $"{_configuration.DatabaseProvider} connected";
+            DatabaseStatusText.Text = _apiWorkerOwnsQueue
+                ? $"{_configuration.DatabaseProvider} connected • API owns analysis worker"
+                : $"{_configuration.DatabaseProvider} connected";
             var configuredOutputDirectory = Path.IsPathRooted(_configuration.Job.OutputDirectory)
                 ? _configuration.Job.OutputDirectory
                 : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), _configuration.Job.OutputDirectory));
@@ -405,6 +407,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / MAP", "Interactive spatial viewer", "Explore corridor geometry and vegetation observations, then inspect individual feature attributes.");
         var configuredOutputDirectory = Path.IsPathRooted(_configuration!.Job.OutputDirectory)
             ? _configuration.Job.OutputDirectory
@@ -440,6 +443,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / ANALYSIS", "New corridor analysis", "Configure a vector or LiDAR workflow using the existing Python engine.");
     }
 
@@ -451,6 +455,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Visible;
         TerminalView.Visibility = Visibility.Collapsed;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / RECORDS", "Analysis history", "Review previous processing runs and their execution status.");
         _ = RefreshHistoryAsync();
     }
@@ -463,6 +468,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Visible;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / TOOLS", "PowerShell terminal", "Run local development, Docker, Python and .NET commands without leaving GridSight.");
         await StartTerminalAsync();
         TerminalView.TerminalCommandBox.Focus();
