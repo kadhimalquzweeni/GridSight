@@ -514,6 +514,33 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
                         CatalogueStatusText.Text = "Repeat-survey change model loaded into the 3D viewer.";
                     }
                 }
+                var changeGeoJson = artifacts.FirstOrDefault(item =>
+                    item.FileName.Equals("vegetation_changes.geojson", StringComparison.OrdinalIgnoreCase));
+                if (changeGeoJson is not null && changeGeoJson.SizeBytes <= 128L * 1024 * 1024)
+                {
+                    var temporaryDirectory = Path.Combine(Path.GetTempPath(), "GridSightDatasetMap", Guid.NewGuid().ToString("N"));
+                    var temporaryPath = Path.Combine(temporaryDirectory, "vegetation_changes.geojson");
+                    try
+                    {
+                        await _client.DownloadArtifactAsync(runId, changeGeoJson.FileName, temporaryPath);
+                        var layerName = $"Survey changes [{runId.ToString("N")[..8]}]";
+                        var previousFeatureCount = FeatureMapViewport.FeatureCount;
+                        FeatureMapViewport.AddGeoJsonLayer(layerName, temporaryPath,
+                            Color.FromRgb(226, 184, 86), Color.FromArgb(190, 226, 184, 86),
+                            maximumFeatures: 20000, classifyVegetationChanges: true);
+                        LoadedMapLayersList.Items.Add(new MapLayerEntry(layerName, layerName, true));
+                        FeatureMapViewport.FitToData();
+                        var shown = FeatureMapViewport.FeatureCount - previousFeatureCount;
+                        FeatureMapSelectionText.Text = $"Repeat-survey changes: {shown:N0} grid cells • new cyan, removed grey, growth red, reduction green, stable amber. Click a cell to inspect its attributes.";
+                        _mapRunLayerIds.Add(runId);
+                    }
+                    finally
+                    {
+                        try { if (Directory.Exists(temporaryDirectory)) Directory.Delete(temporaryDirectory, recursive: true); }
+                        catch (IOException) { }
+                    }
+                }
+
                 var lidarArtifact = artifacts.FirstOrDefault(item =>
                     item.FileName.Equals("nearby_lidar_vegetation.geojson", StringComparison.OrdinalIgnoreCase));
                 if (lidarArtifact is not null && lidarArtifact.SizeBytes <= 128L * 1024 * 1024)
