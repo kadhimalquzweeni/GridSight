@@ -128,6 +128,28 @@ public static class DatasetApiEndpoints
             });
         });
 
+        api.MapGet("/datasets/{datasetId:guid}/point-cloud-preview", async (
+            Guid datasetId, int? maxPoints, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            try
+            {
+                var previewPath = await runtime.CreatePointCloudPreviewAsync(
+                    datasetId, maxPoints ?? 100_000, context.RequestAborted);
+                return Results.File(previewPath, "application/octet-stream",
+                    $"gridsight-{datasetId:N}-preview.ply", enableRangeProcessing: true);
+            }
+            catch (FileNotFoundException) { return Results.NotFound(); }
+            catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+            catch (InvalidOperationException exception)
+            {
+                return Results.Problem(exception.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
+        });
+
         api.MapGet("/datasets/{datasetId:guid}/versions", async (
             Guid datasetId, GridSightApiRuntime runtime, HttpContext context) =>
         {
