@@ -29,6 +29,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="LAS vegetation classification codes (default: 3 4 5)"
     )
     parser.add_argument("--ground-class", type=int, default=2, help="LAS ground classification code (default: 2)")
+    parser.add_argument(
+        "--network-model", action="store_true",
+        help="Generate synthetic overhead supports/conductors and illustrative 3D vegetation proximity outputs",
+    )
+    parser.add_argument("--pole-spacing-metres", type=float, default=150.0, help="Synthetic support spacing (default: 150 m)")
+    parser.add_argument("--conductor-height-metres", type=float, default=18.0, help="Synthetic conductor support height (default: 18 m)")
+    parser.add_argument("--conductor-sag-metres", type=float, default=3.0, help="Synthetic conductor sag (default: 3 m)")
+    parser.add_argument("--conductor-lateral-offset-metres", type=float, default=3.0, help="Synthetic phase lateral offset (default: 3 m)")
     parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum ground-reference distance in metres (default: 10)")
     parser.add_argument(
         "--chunk-size", type=int, default=100_000,
@@ -82,7 +90,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     uses_point_cloud_tools = (
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
-    if (uses_point_cloud_tools or args.desktop_preview) and not args.point_cloud:
+    if (uses_point_cloud_tools or args.desktop_preview or args.network_model) and not args.point_cloud:
         build_parser().error("PDAL and Open3D options require --point-cloud")
 
     if args.orchestrated:
@@ -150,6 +158,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.info("Found %d observations inside the illustrative buffer.", match_count)
     logging.info("GeoJSON output: %s", geojson_path)
     logging.info("Summary output: %s", csv_path)
+
+    if args.point_cloud and args.network_model:
+        try:
+            from gridsight_pipeline.network_model import analyse_network_clearance
+            network_result = analyse_network_clearance(
+                args.corridor,
+                geojson_path,
+                args.point_cloud,
+                args.output,
+                pole_spacing_metres=args.pole_spacing_metres,
+                conductor_height_metres=args.conductor_height_metres,
+                conductor_sag_metres=args.conductor_sag_metres,
+                conductor_lateral_offset_metres=args.conductor_lateral_offset_metres,
+                ground_class=args.ground_class,
+                chunk_size=args.chunk_size,
+                vegetation_buffer_metres=args.buffer_meters,
+            )
+            logging.info("Network assets: %s", network_result["assets_path"])
+            logging.info("Network model for desktop viewer: %s", network_result["model_path"])
+            logging.info("3D clearance observations: %s", network_result["clearance_path"])
+            logging.info("Network clearance summary: %s", network_result["summary_path"])
+        except Exception:
+            logging.exception("Synthetic network modelling failed")
+            return 1
 
     if args.point_cloud and args.desktop_preview:
         try:

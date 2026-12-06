@@ -267,6 +267,26 @@ GridSight/
 - `data/` and `output/` are created locally and ignored by Git; `output/` keeps a `.gitkeep` placeholder.
 - Generated `output-lidar/` and `output-prefect/` reports are not source files and are no longer committed.
 
+## Milestone 17: Synthetic electrical network assets and 3D proximity
+
+The optional `--network-model` workflow generates an illustrative overhead network along the corridor using synthetic support structures and three conductor phases per span. Support elevations are sampled from nearby LAS class-2 ground returns; conductor spans use configurable support height, lateral phase offsets and a parabolic sag profile. The generated `network_model.json` stores the projected 3D coordinates for the native desktop viewer, while `network_assets.geojson` provides GIS features for PostGIS and map inspection.
+
+The workflow compares each matched vegetation return with sampled 3D conductor coordinates and writes `network_clearance_observations.geojson` and `network_clearance_summary.csv`. This is a nearest-sampled-point proximity estimate, not an exact engineering clearance calculation. Pole dimensions, conductor geometry, sag, phase layout and all distance bands are synthetic; outputs must never be used for real electrical safety or vegetation-management decisions.
+
+Run it after a LiDAR analysis:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --buffer-meters 25 --desktop-preview --network-model
+```
+
+Adjust the illustrative network geometry when exploring the model:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --network-model --pole-spacing-metres 150 --conductor-height-metres 18 --conductor-sag-metres 3 --conductor-lateral-offset-metres 3
+```
+
+The option requires `--point-cloud` and a successful LiDAR analysis output containing `z_coordinate` vegetation attributes. The source LAS must include ground returns using the configured ground class (class 2 by default). Conductor proximity is calculated in the corridor's projected metric CRS using a sampled 3D KD-tree; the summary records the method and descriptive bands.
+
 ## Roadmap
 
 1. Python GeoJSON pipeline, validation, logging and tests.
@@ -280,7 +300,7 @@ GridSight/
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.
 
 
 ## Milestone 13: Windows desktop GIS workspace
