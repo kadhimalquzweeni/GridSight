@@ -9,9 +9,10 @@ public partial class MainWindow
     private async Task InitializeJobQueueAsync()
     {
         var repository = await GetRepositoryAsync();
-        await repository.MarkInterruptedRunsAsync(DateTimeOffset.UtcNow);
         if (repository is not IGridSightJobRepository jobRepository)
             throw new InvalidOperationException("The configured database does not support persistent job storage.");
+        _workerLease = await GridSightWorkerLease.AcquireAsync(jobRepository);
+        await repository.MarkInterruptedRunsAsync(DateTimeOffset.UtcNow);
         _jobQueue = new GridSightJobQueue(ExecuteQueuedJobAsync, maxConcurrentJobs: 1,
             maxQueuedJobs: 50, persistence: jobRepository);
         await _jobQueue.InitializeAsync();
