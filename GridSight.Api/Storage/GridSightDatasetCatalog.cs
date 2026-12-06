@@ -26,7 +26,7 @@ public sealed class DatasetUploadTooLargeException(string message) : Exception(m
 /// </summary>
 public sealed class GridSightDatasetCatalog
 {
-    public const long MaximumGeoJsonBytes = 512L * 1024 * 1024;
+    public const long MaximumGeoJsonBytes = 128L * 1024 * 1024;
     public const long MaximumPointCloudBytes = 20L * 1024 * 1024 * 1024;
     private const int CopyBufferSize = 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
