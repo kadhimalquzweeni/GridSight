@@ -52,7 +52,10 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | GET | `/health` | Basic health and worker lease status |
 | POST | `/api/v1/jobs` | Submit an analysis |
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
-| GET | `/api/v1/datasets?limit=100` | List registered datasets and versions (maximum 500 per request) |
+| GET | `/api/v1/datasets?limit=100&datasetType=PointCloud&name=North` | Filter datasets by type/name and list versions |
+| GET | `/api/v1/datasets/{datasetId}/preview` | Retrieve spatial extent as a polygon and its CRS metadata |
+| GET | `/api/v1/datasets/{datasetId}/versions` | Compare registered versions of a dataset |
+| GET | `/api/v1/datasets/{datasetId}/overlaps` | Compare coverage extents with other registered datasets |
 | GET | `/api/v1/datasets/{datasetId}` | Get dataset metadata |
 | GET | `/api/v1/datasets/{datasetId}/content` | Download the original source file (supports HTTP range requests) |
 | GET | `/api/v1/jobs?limit=100` | List recent jobs |
@@ -133,6 +136,41 @@ $job = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/jobs" -
 ~~~
 
 For LiDAR analysis, supply pointCloudDatasetId instead of vegetationDatasetId. For repeat-survey analysis, supply baselinePointCloudDatasetId and pointCloudDatasetId. Survey dates are taken from dataset metadata unless explicitly overridden in the job request. Dataset IDs must refer to the expected dataset type.
+
+## Dataset spatial intelligence
+
+Dataset list and detail responses now include `spatialMetadata` when a spatial extent can be extracted. Use optional `datasetType` and `name` query parameters to filter the dataset browser:
+
+~~~powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets?datasetType=PointCloud&name=North" -Headers $headers
+~~~
+
+GeoJSON extents are calculated from all coordinate positions in the FeatureCollection. Files without a legacy `crs` member are identified as OGC:CRS84 longitude/latitude in accordance with RFC 7946. A legacy CRS member is preserved as a declaration, not silently reprojected. Horizontal units are degrees; GeoJSON Z units are not assumed.
+
+LAS/LAZ extents are read from the file header, including X/Y/Z bounds. The catalogue inspects LAS projection VLRs for WKT and GeoTIFF CRS keys, including EPSG projected/geographic codes where available. If the header does not declare a CRS, the API reports that it is unknown. LAS coordinate units are preserved as source units; vertical units are not guessed. A missing CRS or unknown units must be resolved before comparing or analysing datasets.
+
+Get an extent preview:
+
+~~~powershell
+$preview = Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets/$($corridorDataset.id)/preview" -Headers $headers
+$preview
+~~~
+
+The preview returns a bounding polygon, coordinate reference system, horizontal units and bounds. For point clouds it is a coverage footprint, not a rendered sample of every LiDAR point. The response explicitly carries its CRS because projected LAS coordinates must not be treated as longitude/latitude GeoJSON.
+
+Compare survey versions:
+
+~~~powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets/$($pointCloudDataset.id)/versions" -Headers $headers
+~~~
+
+Compare coverage against other registered datasets:
+
+~~~powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets/$($pointCloudDataset.id)/overlaps" -Headers $headers
+~~~
+
+Overlap analysis compares axis-aligned bounding extents only. It reports the intersection area in the source coordinate units squared and the percentage of the smaller extent covered. Datasets with unknown or different CRS/unit metadata are marked non-comparable; the API does not silently reproject them. Bounding-box overlap is a screening aid, not proof that the underlying features overlap.
 
 ## Submit a LiDAR analysis
 
