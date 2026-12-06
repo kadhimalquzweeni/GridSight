@@ -93,10 +93,10 @@ public sealed class GridSightDatasetCatalog
                             SpatialMetadata = inspection.SpatialMetadata
                         };
                     }
-                    metadataUpdated = _datasets[index].SpatialMetadata is not null || metadataUpdated;
+                    metadataUpdated = true;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                    or JsonException or ArgumentException)
+                catch (Exception exception) when (exception is IOException or InvalidDataException
+                    or UnauthorizedAccessException or JsonException or ArgumentException)
                 {
                     // A missing or invalid legacy source should not prevent the rest of the catalogue from loading.
                 }
