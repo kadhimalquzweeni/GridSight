@@ -83,6 +83,49 @@ public sealed class GridSightDatasetCatalogTests
     }
 
     [Fact]
+    public async Task RejectsLas14FilesWithLegacyShortHeaders()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var bytes = new byte[247];
+            Encoding.ASCII.GetBytes("LASF").CopyTo(bytes, 0);
+            bytes[24] = 1;
+            bytes[25] = 4;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(94, 2), 227);
+            bytes[104] = 0;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(105, 2), 20);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(107, 4), 1);
+            var catalog = new GridSightDatasetCatalog(root);
+            await Assert.ThrowsAsync<InvalidDataException>(() => catalog.UploadAsync(
+                new MemoryStream(bytes), "PointCloud", "invalid.las", null, null, bytes.Length));
+            Assert.Empty(await catalog.GetAllAsync());
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
+    public async Task RejectsUncompressedLasContentNamedAsLaz()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var bytes = new byte[247];
+            Encoding.ASCII.GetBytes("LASF").CopyTo(bytes, 0);
+            bytes[24] = 1;
+            bytes[25] = 2;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(94, 2), 227);
+            bytes[104] = 0;
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(105, 2), 20);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(107, 4), 1);
+            var catalog = new GridSightDatasetCatalog(root);
+            await Assert.ThrowsAsync<InvalidDataException>(() => catalog.UploadAsync(
+                new MemoryStream(bytes), "PointCloud", "incorrect.laz", null, null, bytes.Length));
+            Assert.Empty(await catalog.GetAllAsync());
+        }
+        finally { TryDelete(root); }
+    }
+    [Fact]
     public async Task RejectsPathTraversalAndIncorrectContentLength()
     {
         var root = CreateRoot();
