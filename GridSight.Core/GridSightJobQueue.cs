@@ -150,8 +150,8 @@ public sealed class GridSightJobQueue : IAsyncDisposable
 
         try
         {
-            await _channel.Writer.WriteAsync(entry, cancellationToken);
             await PersistAsync(entry, cancellationToken);
+            await _channel.Writer.WriteAsync(entry, cancellationToken);
             Publish(entry);
             return entry.Id;
         }
