@@ -32,7 +32,7 @@ await using var queue = new GridSightJobQueue(
     maxQueuedJobs: 50);
 ```
 
-The WPF desktop application now uses this scheduler for new analysis submissions. The analysis workspace shows queued/running/completed/failed/cancelled jobs, live stage/progress updates and a selected-job cancellation action. The executor streams Python stdout/stderr into the processing console, terminates the Python process tree when cancelled, and persists terminal analysis status and generated artifacts. UI updates are marshalled through the WPF dispatcher. Retry is available through the Core scheduler API; a dedicated retry control in the desktop interface remains a small follow-up.
+The WPF desktop application now uses this scheduler for new analysis submissions. The analysis workspace shows queued/running/completed/failed/cancelled jobs, live stage/progress updates and a selected-job cancellation action. The executor streams Python stdout/stderr into the processing console, terminates the Python process tree when cancelled, and persists terminal analysis status and generated artifacts. UI updates are marshalled through the WPF dispatcher. Failed and cancelled jobs can be selected and retried from the desktop interface; retries receive a new job identifier.
 
 ## Current boundary
 
