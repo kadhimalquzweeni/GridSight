@@ -22,6 +22,7 @@ public sealed class SqliteAnalysisRunRepositoryTests
         var detailed = await repository.GetRunAsync(runId);
         Assert.NotNull(detailed);
         Assert.Equal("Succeeded", detailed.Status);
+        Assert.Equal(runId, (await repository.GetRunByOutputDirectoryAsync("output"))?.Id);
         var storedArtifacts = await repository.GetArtifactsAsync(runId);
         Assert.Equal("summary.csv", Assert.Single(storedArtifacts).FileName);
         try { Directory.Delete(Path.GetDirectoryName(databasePath)!, recursive: true); }
