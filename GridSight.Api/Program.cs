@@ -38,4 +38,4 @@ app.Use(async (context, next) =>
 app.MapGridSightApi();
 app.Run();
 
-public partial class Program;
+public partial class Program { }
