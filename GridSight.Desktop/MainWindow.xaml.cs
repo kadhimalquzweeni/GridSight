@@ -220,7 +220,9 @@ public partial class MainWindow : Window
             CorridorPath = corridor,
             VegetationPath = isLidar ? null : input,
             PointCloudPath = isLidar ? input : null,
-            OutputDirectory = AnalysisView.OutputDirectoryBox.Text.Trim(),
+            OutputDirectory = Path.IsPathRooted(AnalysisView.OutputDirectoryBox.Text.Trim())
+                ? AnalysisView.OutputDirectoryBox.Text.Trim()
+                : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), AnalysisView.OutputDirectoryBox.Text.Trim())),
             BufferMeters = buffer,
             VegetationClasses = _configuration!.Job.VegetationClasses,
             ChunkSize = _configuration.Job.ChunkSize,
