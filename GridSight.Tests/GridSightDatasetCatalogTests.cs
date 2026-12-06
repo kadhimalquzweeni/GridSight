@@ -86,7 +86,7 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
             Assert.Equal((ulong)1, uploaded.PointCount);
             Assert.NotNull(uploaded.SpatialMetadata);
-            Assert.Equal("LAS source coordinate units", uploaded.SpatialMetadata!.HorizontalUnits);
+            Assert.Equal("Unspecified LAS source units", uploaded.SpatialMetadata!.HorizontalUnits);
             Assert.Equal(0, uploaded.SpatialMetadata.MinX);
             Assert.Equal(0, uploaded.SpatialMetadata.MinY);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
