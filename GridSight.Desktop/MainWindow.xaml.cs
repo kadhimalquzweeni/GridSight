@@ -1,6 +1,7 @@
 using GridSight.Core;
 using Microsoft.Win32;
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,13 +24,14 @@ public partial class MainWindow : Window
     private string? _latestOutputDirectory;
     private Mutex? _instanceMutex;
     private bool _ownsInstanceMutex;
+    private bool _isClosing;
 
     public MainWindow()
     {
         InitializeComponent();
         WireViewEvents();
         Loaded += MainWindow_Loaded;
-        Closed += MainWindow_Closed;
+        Closing += MainWindow_Closing;
     }
 
     private void WireViewEvents()
@@ -729,17 +731,35 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    private async void MainWindow_Closed(object? sender, EventArgs e)
+    private async void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        _runCancellation?.Cancel();
-        if (_jobQueue is not null) await _jobQueue.DisposeAsync();
-        if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
-        _terminalProcess?.Dispose();
-        if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
+        if (_isClosing) return;
+        e.Cancel = true;
+        _isClosing = true;
+        IsEnabled = false;
+        try
         {
-            try { File.Delete(_terminalCompletionSignalPath); }
-            catch (IOException) { }
+            _runCancellation?.Cancel();
+            if (_jobQueue is not null) await _jobQueue.DisposeAsync();
+            if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
+            _terminalProcess?.Dispose();
+            if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
+            {
+                try { File.Delete(_terminalCompletionSignalPath); }
+                catch (IOException) { }
+            }
+            if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
         }
-        if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"GridSight shutdown cleanup: {exception}");
+        }
+        finally
+        {
+            if (_ownsInstanceMutex) _instanceMutex?.ReleaseMutex();
+            _instanceMutex?.Dispose();
+            Closing -= MainWindow_Closing;
+            Close();
+        }
     }
 }
