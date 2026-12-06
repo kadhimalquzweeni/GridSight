@@ -1,5 +1,6 @@
 using GridSight.Api.Contracts;
 using GridSight.Core;
+using GridSight.Api.Storage;
 using Microsoft.Extensions.Hosting;
 
 namespace GridSight.Api;
@@ -13,11 +14,14 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     private GridSightJobQueue? _queue;
     private string? _repositoryRoot;
     private string? _configurationPath;
+    private GridSightDatasetCatalog? _datasets;
 
     public GridSightJobQueue Queue => _queue ?? throw new InvalidOperationException("GridSight API runtime has not started.");
     public IAnalysisRunRepository Repository => _repository ?? throw new InvalidOperationException("GridSight API runtime has not started.");
     public IGridSightJobRepository JobRepository => _jobRepository ?? throw new InvalidOperationException("GridSight API runtime has not started.");
     public string OutputRoot { get; private set; } = string.Empty;
+    public string DatasetRoot { get; private set; } = string.Empty;
+    public GridSightDatasetCatalog Datasets => _datasets ?? throw new InvalidOperationException("GridSight dataset catalogue has not started.");
     public string InputRoot { get; private set; } = string.Empty;
     public bool IsWorkerLeaseHeld => _workerLease?.IsHeld == true;
 
@@ -33,7 +37,11 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         InputRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("GRIDSIGHT_API_INPUT_ROOT") ?? _repositoryRoot);
         OutputRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("GRIDSIGHT_API_OUTPUT_ROOT")
             ?? Path.Combine(_repositoryRoot, "data", "api-output"));
+        DatasetRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("GRIDSIGHT_API_DATASET_ROOT")
+            ?? Path.Combine(_repositoryRoot, "data", "datasets"));
         Directory.CreateDirectory(OutputRoot);
+        _datasets = new GridSightDatasetCatalog(DatasetRoot);
+        await _datasets.InitializeAsync(cancellationToken);
 
         _repository = CreateRepository();
         await _repository.InitializeAsync(cancellationToken);
@@ -53,13 +61,22 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!IsWorkerLeaseHeld) throw new InvalidOperationException("The API no longer owns the GridSight worker lease.");
-        var corridor = ResolveInputFile(request.CorridorPath, ".geojson");
-        var vegetation = string.IsNullOrWhiteSpace(request.VegetationPath)
-            ? null : ResolveInputFile(request.VegetationPath, ".geojson");
-        var pointCloud = string.IsNullOrWhiteSpace(request.PointCloudPath)
-            ? null : ResolveInputFile(request.PointCloudPath, ".las", ".laz");
-        var baseline = string.IsNullOrWhiteSpace(request.BaselinePointCloudPath)
-            ? null : ResolveInputFile(request.BaselinePointCloudPath, ".las", ".laz");
+        var corridor = await ResolveInputAsync(request.CorridorPath, request.CorridorDatasetId,
+            "Corridor", [".geojson", ".json"], required: true, cancellationToken);
+        var vegetation = await ResolveInputAsync(request.VegetationPath, request.VegetationDatasetId,
+            "Vegetation", [".geojson", ".json"], required: false, cancellationToken);
+        var pointCloud = await ResolveInputAsync(request.PointCloudPath, request.PointCloudDatasetId,
+            "PointCloud", [".las", ".laz"], required: false, cancellationToken);
+        var baseline = await ResolveInputAsync(request.BaselinePointCloudPath, request.BaselinePointCloudDatasetId,
+            "PointCloud", [".las", ".laz"], required: false, cancellationToken);
+        var baselineDataset = request.BaselinePointCloudDatasetId.HasValue
+            ? await Datasets.GetAsync(request.BaselinePointCloudDatasetId.Value, cancellationToken) : null;
+        var currentDataset = request.PointCloudDatasetId.HasValue
+            ? await Datasets.GetAsync(request.PointCloudDatasetId.Value, cancellationToken) : null;
+        var baselineSurveyDate = request.BaselineSurveyDate
+            ?? baselineDataset?.SurveyDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var surveyDate = request.SurveyDate
+            ?? currentDataset?.SurveyDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
         var python = OperatingSystem.IsWindows()
             ? Path.Combine(_repositoryRoot!, ".venv", "Scripts", "python.exe")
@@ -77,8 +94,8 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             GroundClass = request.GroundClass,
             GroundSearchDistance = request.GroundSearchDistance,
             BaselinePointCloudPath = baseline,
-            BaselineSurveyDate = request.BaselineSurveyDate,
-            SurveyDate = request.SurveyDate,
+            BaselineSurveyDate = baselineSurveyDate,
+            SurveyDate = surveyDate,
             ChangeCellSizeMetres = request.ChangeCellSizeMetres,
             ChangeHeightThresholdSourceUnits = request.ChangeHeightThresholdSourceUnits,
             LogLevel = _configuration!.Job.LogLevel,
@@ -169,6 +186,32 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         }
     }
 
+    private async Task<string?> ResolveInputAsync(
+        string? suppliedPath,
+        Guid? datasetId,
+        string expectedType,
+        string[] allowedExtensions,
+        bool required,
+        CancellationToken cancellationToken)
+    {
+        var hasPath = !string.IsNullOrWhiteSpace(suppliedPath);
+        if (hasPath && datasetId.HasValue)
+            throw new ArgumentException("Supply either an input path or a registered dataset ID, not both.");
+        if (datasetId.HasValue)
+        {
+            var dataset = await Datasets.GetAsync(datasetId.Value, cancellationToken)
+                ?? throw new FileNotFoundException($"Registered dataset '{datasetId}' was not found.");
+            if (!dataset.DatasetType.Equals(expectedType, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Dataset '{datasetId}' must have type {expectedType}.");
+            return Datasets.GetFilePath(dataset);
+        }
+        if (!hasPath)
+        {
+            if (required) throw new ArgumentException($"A {expectedType} path or dataset ID is required.");
+            return null;
+        }
+        return ResolveInputFile(suppliedPath!, allowedExtensions);
+    }
     public string ResolveInputFile(string suppliedPath, params string[] allowedExtensions)
     {
         if (string.IsNullOrWhiteSpace(suppliedPath))
