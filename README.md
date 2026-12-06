@@ -307,6 +307,14 @@ Overlap screening compares extents only when CRS and horizontal units are known 
 
 See [REST API documentation](docs/REST-API.md) for endpoint examples and limitations.
 
+## Milestone 26: Desktop dataset browser
+
+The WPF workspace now includes a dataset browser connected to the authenticated REST API. It lists and filters registered Corridor, Vegetation and PointCloud datasets; displays file integrity, survey version, point/feature counts and spatial metadata; and shows native-coordinate coverage extents. Extents from other registered datasets are overlaid only when their CRS and horizontal units match. Projected LAS extents are not treated as longitude/latitude or silently reprojected.
+
+The browser provides survey version history and coverage overlap results. Users can assign a corridor and either a vegetation or point-cloud dataset, configure the buffer distance and submit an analysis using dataset IDs. The API resolves the stored source files and queues the existing Python pipeline; no extra desktop-side processing implementation is introduced.
+
+The API must own the shared worker lease for API-backed submission. Start GridSight.Api first, then open GridSight.Desktop. The desktop detects the API-owned worker and remains available for browsing and submission without starting a competing worker. The API address and key are configurable in the browser; the key may be prefilled from GRIDSIGHT_API_KEY and is not written to repository configuration. See [Desktop dataset browser setup](docs/DESKTOP-DATASET-BROWSER.md).
+
 ## Project layout
 
 ```text
@@ -393,6 +401,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 18. ASP.NET Core REST API for authenticated job submission, status, cancellation, retry, run history, artifact downloads and PostGIS feature queries.
 19. Streamed GeoJSON/LAS/LAZ ingestion, file integrity checks, persistent dataset catalogue, survey versioning and reusable dataset IDs.
 20. Dataset spatial intelligence: coverage extents, CRS metadata, extent previews, version history and overlap screening.
+21. WPF dataset browser with API-backed survey inspection, coverage overlays and dataset-ID analysis submission.
 
 ## Milestone 13: Windows desktop GIS workspace
 
