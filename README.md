@@ -93,6 +93,10 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 
 The PDAL and Open3D options require `--point-cloud`. They can also be combined with `--orchestrated` after installing Prefect.
 
+### Native desktop 3D point-cloud viewer
+
+The desktop LiDAR workflow also writes `point_cloud_preview.ply` automatically using laspy and NumPy; Open3D is not required for this native preview. It samples up to 100,000 points and stores double-precision source coordinates, classification colours and the original LAS classification code. In GridSight.Desktop, open **3D point cloud** to orbit the cloud with left-drag, pan with right-drag, zoom with the mouse wheel, reset the camera, or load another compatible PLY file. Ground, low vegetation, medium vegetation and high vegetation use distinct colours. The preview is a sampled visualisation in source coordinate units, not a georeferenced engineering model.
+
 ## Milestone 3: .NET CLI and reusable library
 
 The repository root contains the .NET 8 solution. GridSight.Core validates job configuration and provides a reusable process runner; GridSight.Cli loads JSON configuration and runs the Python pipeline; GridSight.Tests contains xUnit tests. Python remains responsible for geospatial operations while .NET owns job configuration and process lifecycle.
@@ -256,7 +260,7 @@ GridSight/
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.
 
 
 ## Milestone 13: Windows desktop GIS workspace
@@ -282,6 +286,6 @@ The desktop workspace includes:
 - Configurable buffer distance and output directory.
 - A processing console, run cancellation and persisted run status/output.
 - Analysis history backed by the configured SQLite or PostgreSQL repository.
-- A native interactive map workspace with independently toggleable corridor and observation layers, mouse-wheel zoom, drag-to-pan, fit-to-data, and click-to-inspect GeoJSON attributes.
+- A native interactive map workspace with independently toggleable corridor and observation layers, mouse-wheel zoom, drag-to-pan, fit-to-data, and click-to-inspect GeoJSON attributes.\n- A native 3D LiDAR workspace that loads the sampled PLY preview, colours LAS classifications, and supports orbit, pan and zoom without requiring Open3D or an external map service.
 
 The Python reporting step also exports `corridor_preview.geojson` in EPSG:4326. This gives the desktop viewer a consistent WGS84 corridor layer even when the original corridor dataset uses a different CRS. The native viewer renders local vector data without requiring a third-party map service or internet connection. The safety disclaimer remains visible in the application: all results are illustrative and must not be used for real-world electrical safety or vegetation-clearance decisions.
