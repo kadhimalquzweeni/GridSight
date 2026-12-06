@@ -16,6 +16,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private DatasetDto? _corridor;
     private DatasetDto? _vegetation;
     private DatasetDto? _pointCloud;
+    private Guid? _lastJobId;
     private bool _isRefreshing;
 
     public event EventHandler<string>? StatusChanged;
@@ -86,7 +87,9 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         }
     }
 
-    private async void NameFilterBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    private async void ApplyFilter_Click(object sender, System.Windows.RoutedEventArgs e) => await RefreshAsync();
+
+    private async void TypeFilter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (_client is not null && IsLoaded && !_isRefreshing) await RefreshAsync();
     }
@@ -184,43 +187,74 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private void SetCorridor_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         if (SelectedOfType("Corridor") is not { } item) { CatalogueStatusText.Text = "Select a Corridor dataset first."; return; }
-        _corridor = item; CatalogueStatusText.Text = $"Corridor: {item.Name} v{item.Version}";
+        _corridor = item; UpdateAnalysisSelection();
     }
 
     private void SetVegetation_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         if (SelectedOfType("Vegetation") is not { } item) { CatalogueStatusText.Text = "Select a Vegetation dataset first."; return; }
-        _vegetation = item; CatalogueStatusText.Text = $"Vegetation: {item.Name} v{item.Version}";
+        _vegetation = item; _pointCloud = null; UpdateAnalysisSelection();
     }
 
     private void SetPointCloud_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         if (SelectedOfType("PointCloud") is not { } item) { CatalogueStatusText.Text = "Select a PointCloud dataset first."; return; }
-        _pointCloud = item; CatalogueStatusText.Text = $"Point cloud: {item.Name} v{item.Version}";
+        _pointCloud = item; _vegetation = null; UpdateAnalysisSelection();
     }
 
-    public async Task SubmitSelectedAnalysisAsync()
+    private void ClearAssignments_Click(object sender, System.Windows.RoutedEventArgs e)
     {
-        if (_client is null) throw new InvalidOperationException("Connect to the GridSight API first.");
-        if (_corridor is null) throw new InvalidOperationException("Choose a Corridor dataset using Set as corridor.");
-        if (_vegetation is null && _pointCloud is null) throw new InvalidOperationException("Choose a Vegetation or PointCloud dataset.");
-        if (_vegetation is not null && _pointCloud is not null)
-            throw new InvalidOperationException("Choose either a Vegetation or PointCloud input, not both. Clear one selection by setting the other after refreshing the browser.");
-        var request = new DatasetAnalysisRequest
+        _corridor = null; _vegetation = null; _pointCloud = null;
+        UpdateAnalysisSelection();
+    }
+
+    private void UpdateAnalysisSelection()
+    {
+        var input = _vegetation is not null ? $"Vegetation: {_vegetation.Name} v{_vegetation.Version}"
+            : _pointCloud is not null ? $"LiDAR: {_pointCloud.Name} v{_pointCloud.Version}" : "Input: none";
+        AnalysisSelectionText.Text = $"Corridor: {_corridor?.Name ?? "none"}  •  {input}";
+        CatalogueStatusText.Text = "Dataset selections updated.";
+    }
+
+    private async void SubmitAnalysis_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        try
         {
-            CorridorDatasetId = _corridor.Id,
-            VegetationDatasetId = _vegetation?.Id,
-            PointCloudDatasetId = _pointCloud?.Id
-        };
-        var job = await _client.SubmitAnalysisAsync(request);
-        CatalogueStatusText.Text = $"Analysis submitted: {job.JobId}  •  {job.State}";
-        StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+            if (!double.TryParse(BufferMetersBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var buffer)
+                || !double.IsFinite(buffer) || buffer <= 0)
+                throw new InvalidOperationException("Buffer distance must be a finite number greater than zero.");
+            if (_client is null) throw new InvalidOperationException("Connect to the GridSight API first.");
+            if (_corridor is null) throw new InvalidOperationException("Choose a Corridor dataset using Set as corridor.");
+            if (_vegetation is null && _pointCloud is null) throw new InvalidOperationException("Choose a Vegetation or PointCloud dataset.");
+            var request = new DatasetAnalysisRequest
+            {
+                CorridorDatasetId = _corridor.Id,
+                VegetationDatasetId = _vegetation?.Id,
+                PointCloudDatasetId = _pointCloud?.Id,
+                BufferMeters = buffer
+            };
+            var job = await _client.SubmitAnalysisAsync(request);
+            _lastJobId = job.JobId != Guid.Empty ? job.JobId : job.Id;
+            CurrentJobText.Text = $"Job {_lastJobId}: {job.State}";
+            RefreshJobButton.IsEnabled = _lastJobId.HasValue;
+            CatalogueStatusText.Text = "Analysis submitted to the GridSight API worker.";
+            StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+        }
+        catch (Exception exception)
+        {
+            CatalogueStatusText.Text = exception.Message;
+            StatusChanged?.Invoke(this, exception.Message);
+        }
     }
 
-    public async Task RefreshJobAsync(Guid jobId)
+    private async void RefreshJob_Click(object sender, System.Windows.RoutedEventArgs e)
     {
-        if (_client is null) throw new InvalidOperationException("Connect to the GridSight API first.");
-        var job = await _client.GetJobAsync(jobId);
-        CatalogueStatusText.Text = $"Job {jobId}: {job.State}  •  {job.ProgressPercent}%  •  {job.Stage}";
+        if (_client is null || _lastJobId is not { } id) return;
+        try
+        {
+            var job = await _client.GetJobAsync(id);
+            CurrentJobText.Text = $"Job {id}: {job.State}  •  {job.ProgressPercent}%  •  {job.Stage}";
+        }
+        catch (Exception exception) { CurrentJobText.Text = exception.Message; }
     }
 }
