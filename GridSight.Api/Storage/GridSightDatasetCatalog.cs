@@ -65,6 +65,43 @@ public sealed class GridSightDatasetCatalog
                 var existing = await JsonSerializer.DeserializeAsync<List<GridSightDataset>>(stream, JsonOptions, cancellationToken);
                 if (existing is not null) _datasets.AddRange(existing);
             }
+
+            var metadataUpdated = false;
+            for (var index = 0; index < _datasets.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var dataset = _datasets[index];
+                if (dataset.SpatialMetadata is not null) continue;
+                try
+                {
+                    var path = GetFilePath(dataset);
+                    if (dataset.DatasetType == "PointCloud")
+                    {
+                        var inspection = InspectPointCloud(path, dataset.FileName, dataset.SizeBytes);
+                        _datasets[index] = dataset with
+                        {
+                            PointCount = dataset.PointCount ?? inspection.PointCount,
+                            SpatialMetadata = inspection.SpatialMetadata
+                        };
+                    }
+                    else
+                    {
+                        var inspection = await ValidateGeoJsonAsync(path, cancellationToken);
+                        _datasets[index] = dataset with
+                        {
+                            FeatureCount = dataset.FeatureCount ?? inspection.FeatureCount,
+                            SpatialMetadata = inspection.SpatialMetadata
+                        };
+                    }
+                    metadataUpdated = _datasets[index].SpatialMetadata is not null || metadataUpdated;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                    or JsonException or ArgumentException)
+                {
+                    // A missing or invalid legacy source should not prevent the rest of the catalogue from loading.
+                }
+            }
+            if (metadataUpdated) await SaveCatalogueAsync(cancellationToken);
             _initialized = true;
         }
         finally { _gate.Release(); }
