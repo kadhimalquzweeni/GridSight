@@ -275,12 +275,13 @@ dotnet run --project GridSight.Desktop
 
 The application locates `config/gridsight.json` from the repository root. If a repository-local `.venv` exists, its `Scripts/python.exe` is preferred automatically; otherwise the configured Python executable is used. The app reads the same database provider and PostgreSQL connection-string environment variable as the CLI.
 
-The initial desktop milestone includes:
+The desktop workspace includes:
 - Overview cards for run count, latest status and active database provider.
 - A preview of the generated `corridor_map.png`, with quick access to the HTML report and output directory.
 - A new-analysis screen for corridor GeoJSON plus either vegetation GeoJSON or a LAS/LAZ point cloud.
 - Configurable buffer distance and output directory.
 - A processing console, run cancellation and persisted run status/output.
 - Analysis history backed by the configured SQLite or PostgreSQL repository.
+- A native interactive map workspace with independently toggleable corridor and observation layers, mouse-wheel zoom, drag-to-pan, fit-to-data, and click-to-inspect GeoJSON attributes.
 
-The map panel currently previews the Python-generated static corridor map. Interactive layer rendering, feature selection, map navigation and spatial querying from the desktop map are planned as a subsequent GIS viewer milestone. The safety disclaimer remains visible in the application: all results are illustrative and must not be used for real-world electrical safety or vegetation-clearance decisions.
+The Python reporting step also exports `corridor_preview.geojson` in EPSG:4326. This gives the desktop viewer a consistent WGS84 corridor layer even when the original corridor dataset uses a different CRS. The native viewer renders local vector data without requiring a third-party map service or internet connection. The safety disclaimer remains visible in the application: all results are illustrative and must not be used for real-world electrical safety or vegetation-clearance decisions.
