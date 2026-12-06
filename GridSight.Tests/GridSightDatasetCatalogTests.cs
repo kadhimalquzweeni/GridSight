@@ -25,7 +25,6 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal(1, uploaded.FeatureCount);
             Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploaded.Sha256);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
-            Assert.Equal((ulong)1, uploaded.PointCount);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
 
             var reloaded = new GridSightDatasetCatalog(root);
@@ -77,6 +76,7 @@ public sealed class GridSightDatasetCatalogTests
                 "survey.las", "December survey", new DateOnly(2026, 12, 1), bytes.Length);
             Assert.Equal("PointCloud", uploaded.DatasetType);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
+            Assert.Equal((ulong)1, uploaded.PointCount);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
         }
         finally { TryDelete(root); }
