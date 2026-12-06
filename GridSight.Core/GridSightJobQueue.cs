@@ -62,7 +62,9 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly object _sync = new();
     private readonly SemaphoreSlim _persistenceGate = new(1, 1);
+    private CancellationTokenRegistration _externalStopRegistration;
     private bool _disposed;
+    private int _disposeStarted;
 
     public event EventHandler<GridSightJobSnapshot>? JobChanged;
 
@@ -70,7 +72,8 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         Func<GridSightJobOptions, IProgress<(int Percent, string Stage)>, CancellationToken, Task<GridSightJobResult>> executor,
         int maxConcurrentJobs = 1,
         int maxQueuedJobs = 50,
-        IGridSightJobRepository? persistence = null)
+        IGridSightJobRepository? persistence = null,
+        CancellationToken externalStopToken = default)
     {
         ArgumentNullException.ThrowIfNull(executor);
         if (maxConcurrentJobs is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(maxConcurrentJobs));
@@ -84,6 +87,8 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             SingleReader = maxConcurrentJobs == 1
         });
         _workers = Enumerable.Range(0, maxConcurrentJobs).Select(_ => Task.Run(WorkerAsync)).ToArray();
+        if (externalStopToken.CanBeCanceled)
+            _externalStopRegistration = externalStopToken.Register(StopForExternalReason);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -218,6 +223,15 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         return await SubmitAsync(entry.Options.WithOutputDirectory(retryDirectory), cancellationToken);
     }
 
+    private void StopForExternalReason()
+    {
+        _shutdown.Cancel();
+        _channel.Writer.TryComplete();
+        foreach (var entry in _jobs.Values)
+            if (entry.State == GridSightJobState.Running)
+                entry.Cancellation.Cancel();
+    }
+
     private async Task WorkerAsync()
     {
         try
@@ -343,8 +357,9 @@ public sealed class GridSightJobQueue : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
+        if (Interlocked.Exchange(ref _disposeStarted, 1) != 0) return;
         _disposed = true;
+        _externalStopRegistration.Dispose();
         _shutdown.Cancel();
         _channel.Writer.TryComplete();
         foreach (var entry in _jobs.Values)
