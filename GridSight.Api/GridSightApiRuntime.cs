@@ -70,7 +70,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             PointCloudPath = pointCloud,
             OutputDirectory = Path.Combine(OutputRoot, Guid.NewGuid().ToString("N")),
             BufferMeters = request.BufferMeters,
-            VegetationClasses = [.. request.VegetationClasses],
+            VegetationClasses = request.VegetationClasses is null ? [] : [.. request.VegetationClasses],
             ChunkSize = request.ChunkSize,
             GroundClass = request.GroundClass,
             GroundSearchDistance = request.GroundSearchDistance,
