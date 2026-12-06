@@ -23,7 +23,7 @@ Generated previews are cached under the API output directory by dataset ID and s
 4. Confirm that the earlier survey is the immediately preceding dated version shown by the workflow.
 5. Review both dataset CRS and horizontal units in Dataset details. The API requires matching declared horizontal CRS and units.
 6. LAS headers may not declare vertical units or vertical datum. If they are not available, tick the explicit confirmation only after verifying from authoritative survey metadata that both surveys use the same vertical units and vertical reference.
-7. Choose **Compare with previous survey** and refresh the job until it succeeds. The change model is downloaded and loaded over the current survey in the 3D viewer.
+7. Choose **Compare with previous survey** and refresh the job until it succeeds. The change GeoJSON is added to the interactive feature map with change-type colours, and the 3D change model is downloaded and loaded over the current survey in the native viewer.
 
 The API also accepts a repeat-survey job request with `baselinePointCloudDatasetId`, `pointCloudDatasetId`, `baselineSurveyDate`, `surveyDate` and `confirmVerticalReferenceCompatibility`. The acknowledgement is required if vertical reference metadata is missing. The current survey date must be later than the baseline date. Dataset IDs must identify registered PointCloud sources.
 
@@ -36,7 +36,7 @@ The existing change-detection pipeline compares ground-normalised vegetation hei
 - `vegetation_change_summary.json` – survey and change totals.
 - `vegetation_change_model.json` – compact 3D overlay in the current source point-cloud coordinate system.
 
-The 3D overlay distinguishes new, removed, growth, reduction and stable cells. It is an overlay of aggregated cells, not individual-tree tracking. Annualised rates and height differences retain source LAS Z units; they are not converted to metres by assumption.
+The 2D and 3D overlays distinguish new (cyan), removed (grey), growth (red), reduction (green) and stable (amber) cells. It is an overlay of aggregated cells, not individual-tree tracking. Annualised rates and height differences retain source LAS Z units; they are not converted to metres by assumption.
 
 ## Important limitations
 
