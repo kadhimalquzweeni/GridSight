@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from pyproj import CRS, Transformer
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, Point
+from shapely.geometry import MultiLineString
 
 
 def _finite_positive(name: str, value: float) -> None:
