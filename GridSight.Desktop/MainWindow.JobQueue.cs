@@ -47,7 +47,7 @@ public partial class MainWindow
     private async Task<GridSightJobResult> ExecuteQueuedJobAsync(
         GridSightJobOptions options,
         IProgress<(int Percent, string Stage)> queueProgress,
-        CancellationToken executionToken)
+        CancellationToken cancellationToken)
     {
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _workerLease?.LostToken ?? CancellationToken.None);
         var executionToken = linkedCancellation.Token;
