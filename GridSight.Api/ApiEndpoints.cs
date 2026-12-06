@@ -46,10 +46,14 @@ public static class ApiEndpoints
             return Results.Ok(jobs);
         });
 
-        api.MapGet("/jobs/{jobId:guid}", (Guid jobId, GridSightApiRuntime runtime) =>
+        api.MapGet("/jobs/{jobId:guid}", async (Guid jobId, GridSightApiRuntime runtime, HttpContext context) =>
         {
             var job = runtime.Queue.GetJobs().FirstOrDefault(item => item.Id == jobId);
-            return job is null ? Results.NotFound() : Results.Ok(JobResponse.From(job));
+            if (job is null) return Results.NotFound();
+            Guid? runId = null;
+            if (runtime.Repository is IAnalysisRunQueryRepository queryRepository)
+                runId = (await queryRepository.GetRunByOutputDirectoryAsync(job.OutputDirectory, context.RequestAborted))?.Id;
+            return Results.Ok(JobResponse.From(job, runId));
         });
 
         api.MapPost("/jobs/{jobId:guid}/cancel", async (Guid jobId, GridSightApiRuntime runtime, HttpContext context) =>
