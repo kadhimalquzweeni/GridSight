@@ -68,6 +68,22 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<int> MarkInterruptedRunsAsync(DateTimeOffset recoveredAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE analysis_runs
+            SET status='Failed', completed_at_utc=@recovered,
+                standard_error=CASE WHEN standard_error='' THEN
+                    'The application stopped before this analysis completed.'
+                    ELSE standard_error || E'\\n' || 'The application stopped before this analysis completed.' END
+            WHERE status='Running';
+            """;
+        command.Parameters.AddWithValue("recovered", recoveredAtUtc);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task CreateRunAsync(AnalysisRun run, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(run);
