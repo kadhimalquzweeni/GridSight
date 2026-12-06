@@ -159,13 +159,15 @@ public sealed class GridSightDatasetCatalog
         }
         catch
         {
+            _datasets.RemoveAll(item => item.Id == id);
             if (movedToFinal && Directory.Exists(datasetDirectory))
                 Directory.Delete(datasetDirectory, recursive: true);
             throw;
         }
         finally
         {
-            if (File.Exists(stagingPath)) File.Delete(stagingPath);
+            try { if (File.Exists(stagingPath)) File.Delete(stagingPath); }
+            catch (IOException) { }
             _gate.Release();
         }
     }
