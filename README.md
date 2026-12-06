@@ -319,7 +319,17 @@ The API must own the shared worker lease for API-backed submission. Start GridSi
 
 The dataset browser now has a GeoJSON feature-map tab alongside native-coordinate coverage extents. Corridor and vegetation GeoJSON datasets in OGC:CRS84 can be downloaded through the authenticated API and overlaid as separate, toggleable map layers. Users can pan/zoom, fit layers, clear the map and click individual point, line or polygon features to inspect their attributes. Each layer is capped at 20,000 displayable features to bound desktop rendering cost; source files remain unchanged. After a successful API LiDAR analysis, refreshing the job retrieves nearby_lidar_vegetation.geojson and adds the matched vegetation observations as a classified point layer (ASPRS class 3 green, 4 amber, 5 red).
 
-CRS handling is explicit: projected LAS/LAZ and legacy/unknown CRS GeoJSON are not fed into the WGS84 renderer. Point-cloud datasets retain their native-coordinate coverage extents and header elevation metadata. The classified 2D LiDAR layer represents vegetation observations matched by the analysis, not every raw point in the uploaded cloud. Full-cloud classified rendering remains in the existing native 3D viewer for analysis-generated PLY previews; direct sampling of uploaded LAS/LAZ into a new 3D browser preview is not part of this milestone. See [Desktop geospatial map layers](docs/DESKTOP-GEOSPATIAL-MAP-LAYERS.md).
+CRS handling is explicit: projected LAS/LAZ and legacy/unknown CRS GeoJSON are not fed into the WGS84 renderer. Point-cloud datasets retain their native-coordinate coverage extents and header elevation metadata. The classified 2D LiDAR layer represents vegetation observations matched by the analysis, not every raw point in the uploaded cloud. Direct sampling of registered LAS/LAZ datasets into the native 3D viewer and repeat-survey comparison are added in Milestone 28. See [Desktop geospatial map layers](docs/DESKTOP-GEOSPATIAL-MAP-LAYERS.md).
+
+## Milestone 28: Raw point-cloud preview and repeat-survey comparison
+
+The authenticated dataset API can generate a compact binary PLY preview directly from a registered LAS/LAZ dataset. It reads the source in chunks, uses deterministic stride sampling, preserves projected X/Y/Z coordinates and LAS classifications, and assigns the same ground/vegetation class colours as the native 3D viewer. The preview endpoint accepts a bounded sample size (1,000–250,000 points), caches generated previews by dataset and sample limit, and never modifies the uploaded survey. The WPF dataset browser can request a 100,000-point preview and open it in the existing native 3D viewer.
+
+The browser can also compare the selected current survey with the immediately preceding dated version sharing the same dataset name. A corridor dataset must be assigned. Both surveys must have matching declared horizontal CRS and units, and their survey dates must be valid and ordered. LAS headers do not reliably provide vertical units or vertical datum, so the browser requires an explicit user confirmation when these are not declared; the API enforces that acknowledgement too. If vertical units are declared and differ, comparison is rejected.
+
+The comparison reuses the existing Python ground-normalised grid-cell change-detection workflow. It creates a vegetation change GeoJSON, growth CSV/summary and a source-coordinate 3D change model. The current survey preview can display the change model as an overlay, with change types distinguished in the 3D viewer. Cells represent spatial aggregates, not individually tracked trees; observed new/removed labels do not prove planting or physical removal. Ground coverage, classification quality, registration, horizontal/vertical datum consistency and survey acquisition conditions still need independent validation. This is an educational workflow, not an engineering or vegetation-management decision tool.
+
+See [Point-cloud preview and repeat-survey comparison](docs/POINT-CLOUD-PREVIEW-AND-SURVEY-COMPARISON.md) and [REST API documentation](docs/REST-API.md).
 
 ## Project layout
 
@@ -408,7 +418,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 19. Streamed GeoJSON/LAS/LAZ ingestion, file integrity checks, persistent dataset catalogue, survey versioning and reusable dataset IDs.
 20. Dataset spatial intelligence: coverage extents, CRS metadata, extent previews, version history and overlap screening.
 21. WPF dataset browser with API-backed survey inspection, coverage overlays and dataset-ID analysis submission.
-22. Interactive GeoJSON feature layers with feature inspection, layer toggles and explicit CRS handling.
+22. Interactive GeoJSON feature layers with feature inspection, layer toggles and explicit CRS handling.\n23. Registered LAS/LAZ point-cloud preview and repeat-survey change comparison.
 
 ## Milestone 13: Windows desktop GIS workspace
 
