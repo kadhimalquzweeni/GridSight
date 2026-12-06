@@ -139,14 +139,14 @@ public static class DatasetApiEndpoints
                     $"gridsight-{datasetId:N}-preview.ply", enableRangeProcessing: true);
             }
             catch (FileNotFoundException) { return Results.NotFound(); }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                return Results.BadRequest(new { error = exception.Message });
+            }
             catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
             catch (InvalidOperationException exception)
             {
                 return Results.Problem(exception.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
-            }
-            catch (ArgumentOutOfRangeException exception)
-            {
-                return Results.BadRequest(new { error = exception.Message });
             }
         });
 
