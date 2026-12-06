@@ -31,4 +31,30 @@ public sealed class PostgresAnalysisRunRepositoryTests
             File.Delete(geoJsonPath);
         }
     }
+    [Fact]
+    public async Task PostgresPersistsJobsAndMarksInterruptedJobsForRetry()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("GRIDSIGHT_POSTGRES_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var repository = new PostgresAnalysisRunRepository(connectionString);
+        await repository.InitializeAsync();
+        var options = new GridSightJobOptions
+        {
+            CorridorPath = "corridor.geojson",
+            PointCloudPath = "survey.las",
+            OutputDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))
+        };
+        var job = new GridSightPersistedJob(Guid.NewGuid(), DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow, null, "Running", 35, "Building terrain", null,
+            System.Text.Json.JsonSerializer.Serialize(options));
+
+        await repository.SaveJobAsync(job);
+        Assert.Equal(1, await repository.MarkInterruptedJobsAsync(DateTimeOffset.UtcNow));
+        var recovered = Assert.Single((await repository.GetJobsAsync()).Where(item => item.Id == job.Id));
+        Assert.Equal("Failed", recovered.State);
+        Assert.Equal(35, recovered.ProgressPercent);
+        Assert.Equal(options.PointCloudPath, recovered.DeserializeOptions().PointCloudPath);
+    }
+
 }
