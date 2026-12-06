@@ -150,8 +150,12 @@ public static class DatasetApiEndpoints
                 .Select(item =>
                 {
                     var candidate = item.SpatialMetadata!;
-                    var comparable = string.Equals(source.CoordinateReferenceSystem,
-                        candidate.CoordinateReferenceSystem, StringComparison.Ordinal)
+                    var sourceCrsKnown = !source.CoordinateReferenceSystem.StartsWith("Not declared", StringComparison.Ordinal)
+                        && !source.CoordinateReferenceSystem.StartsWith("LAS GeoTIFF CRS keys declared", StringComparison.Ordinal);
+                    var candidateCrsKnown = !candidate.CoordinateReferenceSystem.StartsWith("Not declared", StringComparison.Ordinal)
+                        && !candidate.CoordinateReferenceSystem.StartsWith("LAS GeoTIFF CRS keys declared", StringComparison.Ordinal);
+                    var comparable = sourceCrsKnown && candidateCrsKnown
+                        && string.Equals(source.CoordinateReferenceSystem, candidate.CoordinateReferenceSystem, StringComparison.Ordinal)
                         && string.Equals(source.HorizontalUnits, candidate.HorizontalUnits, StringComparison.Ordinal);
                     if (!comparable)
                         return new
