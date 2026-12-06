@@ -10,11 +10,12 @@ public sealed record JobResponse(
     string State,
     int ProgressPercent,
     string Stage,
-    string? Error)
+    string? Error,
+    Guid? RunId)
 {
-    public static JobResponse From(GridSightJobSnapshot job) => new(
+    public static JobResponse From(GridSightJobSnapshot job, Guid? runId = null) => new(
         job.Id, job.SubmittedAtUtc, job.StartedAtUtc, job.CompletedAtUtc,
-        job.State.ToString(), job.ProgressPercent, job.Stage, job.Error);
+        job.State.ToString(), job.ProgressPercent, job.Stage, job.Error, runId);
 }
 
 public sealed record AnalysisRunResponse(
