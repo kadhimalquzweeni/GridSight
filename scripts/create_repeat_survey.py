@@ -25,13 +25,17 @@ def create_repeat_survey(baseline_path, output_path, *, seed=84, growth_fraction
     growth_count = int(len(current_vegetation) * growth_fraction)
     growth = rng.choice(current_vegetation, size=growth_count, replace=False) if growth_count else np.array([], dtype=int)
     current.z[growth] = np.asarray(current.z)[growth] + growth_source_units
-    new_count = int(len(vegetation_indices) * new_fraction)
+    # Reclassify a small sample of current ground returns as new vegetation returns.
+    # This keeps the LAS point format and header intact without relying on a version-specific
+    # point-record concatenation API.
+    ground_indices = np.flatnonzero(np.asarray(current.classification) == 2)
+    new_count = min(int(len(vegetation_indices) * new_fraction), len(ground_indices))
     if new_count:
-        additions = baseline[rng.choice(vegetation_indices, size=new_count, replace=True)]
-        additions.x = np.asarray(additions.x) + rng.normal(0, 0.45, new_count)
-        additions.y = np.asarray(additions.y) + rng.normal(0, 0.45, new_count)
-        additions.z = np.asarray(additions.z) + rng.uniform(0.8, 2.0, new_count)
-        current = laspy.concatenate([current, additions])
+        new_indices = rng.choice(ground_indices, size=new_count, replace=False)
+        current.classification[new_indices] = 5
+        current.x[new_indices] = np.asarray(current.x)[new_indices] + rng.normal(0, 0.45, new_count)
+        current.y[new_indices] = np.asarray(current.y)[new_indices] + rng.normal(0, 0.45, new_count)
+        current.z[new_indices] = np.asarray(current.z)[new_indices] + rng.uniform(0.8, 2.0, new_count)
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     current.write(destination)
