@@ -77,7 +77,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
             SET status='Failed', completed_at_utc=@recovered,
                 standard_error=CASE WHEN standard_error='' THEN
                     'The application stopped before this analysis completed.'
-                    ELSE standard_error || E'\\n' || 'The application stopped before this analysis completed.' END
+                    ELSE standard_error || chr(10) || 'The application stopped before this analysis completed.' END
             WHERE status='Running';
             """;
         command.Parameters.AddWithValue("recovered", recoveredAtUtc);
