@@ -52,7 +52,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | GET | `/health` | Basic health and worker lease status |
 | POST | `/api/v1/jobs` | Submit an analysis |
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
-| GET | `/api/v1/datasets` | List registered datasets and versions |
+| GET | `/api/v1/datasets?limit=100` | List registered datasets and versions (maximum 500 per request) |
 | GET | `/api/v1/datasets/{datasetId}` | Get dataset metadata |
 | GET | `/api/v1/datasets/{datasetId}/content` | Download the original source file (supports HTTP range requests) |
 | GET | `/api/v1/jobs?limit=100` | List recent jobs |
