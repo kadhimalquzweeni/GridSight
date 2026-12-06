@@ -47,8 +47,10 @@ public partial class MainWindow
     private async Task<GridSightJobResult> ExecuteQueuedJobAsync(
         GridSightJobOptions options,
         IProgress<(int Percent, string Stage)> queueProgress,
-        CancellationToken cancellationToken)
+        CancellationToken executionToken)
     {
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _workerLease?.LostToken ?? CancellationToken.None);
+        var executionToken = linkedCancellation.Token;
         var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
         var inputType = options.PointCloudPath is null ? "Vector" : "LiDAR";
         var inputPath = options.VegetationPath ?? options.PointCloudPath!;
@@ -59,7 +61,7 @@ public partial class MainWindow
         var repository = await GetRepositoryAsync();
         await repository.CreateRunAsync(new AnalysisRun(runId, DateTimeOffset.UtcNow, null, "Running",
             inputType, options.CorridorPath, inputPath, options.OutputDirectory, options.BufferMeters,
-            null, string.Empty, string.Empty), cancellationToken);
+            null, string.Empty, string.Empty), executionToken);
 
         var standardOutput = string.Empty;
         var standardError = string.Empty;
@@ -88,7 +90,7 @@ public partial class MainWindow
                 });
             });
 
-            var result = await runner.RunAsync(options, pipelineProgress, cancellationToken);
+            var result = await runner.RunAsync(options, pipelineProgress, executionToken);
             standardOutput = result.StandardOutput;
             standardError = result.StandardError;
             exitCode = result.ExitCode;
@@ -99,15 +101,15 @@ public partial class MainWindow
                 foreach (var artifact in artifacts.Where(item =>
                     item.FileName.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    executionToken.ThrowIfCancellationRequested();
                     await spatialRepository.StoreGeoJsonFeaturesAsync(runId,
-                        Path.Combine(outputDirectory, artifact.RelativePath), cancellationToken);
+                        Path.Combine(outputDirectory, artifact.RelativePath), executionToken);
                 }
             }
 
             var status = exitCode == 0 ? "Succeeded" : "Failed";
             await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, status, exitCode,
-                standardOutput, standardError, artifacts, cancellationToken);
+                standardOutput, standardError, artifacts, executionToken);
 
             await Dispatcher.InvokeAsync(() =>
             {
