@@ -107,58 +107,76 @@ def assess_span_work_plan(
     k = min(candidate_segment_count, len(segments))
     observation_rows: list[dict[str, Any]] = []
     enriched_observations: list[dict[str, Any]] = []
+    valid_observations: list[tuple[dict[str, Any], np.ndarray]] = []
     for observation in model["vegetation_observations"]:
         coords = observation.get("coordinates", [])
         if not coords:
             continue
-        source_x, source_y = transformer.transform(float(coords[0][0]), float(coords[0][1]))
-        point = np.asarray([source_x, source_y, float(coords[0][2])], dtype=float)
-        if not np.isfinite(point).all():
-            continue
-        _, candidate_indices = midpoint_tree.query(point, k=k)
-        candidate_indices = np.atleast_1d(candidate_indices).astype(int)
-        best: tuple[float, dict[str, Any], float, np.ndarray] | None = None
-        for candidate_index in candidate_indices:
-            segment = segments[int(candidate_index)]
-            distance, fraction, closest = _point_segment_distance(point, segment["start"], segment["end"])
-            if best is None or distance < best[0]:
-                best = (distance, segment, fraction, closest)
-        if best is None:
-            continue
+        xyz = np.asarray(coords[0][:3], dtype=float)
+        if np.isfinite(xyz).all():
+            valid_observations.append((observation, xyz))
 
-        distance, segment, fraction, closest = best
-        horizontal = float(np.linalg.norm(point[:2] - closest[:2]))
-        vertical = float(abs(point[2] - closest[2]))
-        if distance < priority_review_distance_metres:
-            priority = "Priority review"
-            reason = f"Nearest conductor segment is within {priority_review_distance_metres:g} m"
-        elif distance < planned_review_distance_metres:
-            priority = "Planned review"
-            reason = f"Nearest conductor segment is within {planned_review_distance_metres:g} m"
-        else:
-            priority = "Monitor"
-            reason = f"Nearest conductor segment is at least {planned_review_distance_metres:g} m away"
+    if valid_observations:
+        source_coordinates = np.asarray([item[1] for item in valid_observations], dtype=float)
+        projected_x, projected_y = transformer.transform(
+            source_coordinates[:, 0], source_coordinates[:, 1]
+        )
+        observation_points = np.column_stack((projected_x, projected_y, source_coordinates[:, 2]))
+        finite_mask = np.isfinite(observation_points).all(axis=1)
+        valid_observations = [
+            item for item, is_finite in zip(valid_observations, finite_mask) if is_finite
+        ]
+        observation_points = observation_points[finite_mask]
+        _, candidate_indices = midpoint_tree.query(observation_points, k=k)
+        candidate_indices = np.asarray(candidate_indices, dtype=int).reshape(len(observation_points), k)
 
-        row = {
-            "vegetation_point_id": str(observation.get("vegetation_point_id", len(observation_rows))),
-            "corridor_id": str(observation.get("corridor_id", segment["corridor_id"])),
-            "span_id": segment["span_id"],
-            "conductor_asset_id": segment["asset_id"],
-            "phase": segment["phase"],
-            "classification": int(observation.get("classification", -1)),
-            "distance_to_conductor_segment_3d_metres": distance,
-            "horizontal_separation_metres": horizontal,
-            "vertical_separation_source_units": vertical,
-            "closest_segment_fraction": fraction,
-            "priority": priority,
-            "priority_reason": reason,
-            "distance_method": f"3D point-to-segment projection; nearest {k} segment midpoints searched",
-        }
-        observation_rows.append(row)
-        enriched = dict(observation)
-        enriched.update(row)
-        enriched["closest_conductor_point_analysis_crs"] = [float(value) for value in closest]
-        enriched_observations.append(enriched)
+        for (observation, _), point, candidates in zip(
+            valid_observations, observation_points, candidate_indices
+        ):
+            best: tuple[float, dict[str, Any], float, np.ndarray] | None = None
+            for candidate_index in candidates:
+                segment = segments[int(candidate_index)]
+                distance, fraction, closest = _point_segment_distance(
+                    point, segment["start"], segment["end"]
+                )
+                if best is None or distance < best[0]:
+                    best = (distance, segment, fraction, closest)
+            if best is None:
+                continue
+
+            distance, segment, fraction, closest = best
+            horizontal = float(np.linalg.norm(point[:2] - closest[:2]))
+            vertical = float(abs(point[2] - closest[2]))
+            if distance < priority_review_distance_metres:
+                priority = "Priority review"
+                reason = f"Nearest conductor segment is within {priority_review_distance_metres:g} m"
+            elif distance < planned_review_distance_metres:
+                priority = "Planned review"
+                reason = f"Nearest conductor segment is within {planned_review_distance_metres:g} m"
+            else:
+                priority = "Monitor"
+                reason = f"Nearest conductor segment is at least {planned_review_distance_metres:g} m away"
+
+            row = {
+                "vegetation_point_id": str(observation.get("vegetation_point_id", len(observation_rows))),
+                "corridor_id": str(observation.get("corridor_id", segment["corridor_id"])),
+                "span_id": segment["span_id"],
+                "conductor_asset_id": segment["asset_id"],
+                "phase": segment["phase"],
+                "classification": int(observation.get("classification", -1)),
+                "distance_to_conductor_segment_3d_metres": distance,
+                "horizontal_separation_metres": horizontal,
+                "vertical_separation_source_units": vertical,
+                "closest_segment_fraction": fraction,
+                "priority": priority,
+                "priority_reason": reason,
+                "distance_method": f"3D point-to-segment projection; nearest {k} segment midpoints searched",
+            }
+            observation_rows.append(row)
+            enriched = dict(observation)
+            enriched.update(row)
+            enriched["closest_conductor_point_analysis_crs"] = [float(value) for value in closest]
+            enriched_observations.append(enriched)
 
     observations_frame = pd.DataFrame(observation_rows)
     span_keys = sorted({
