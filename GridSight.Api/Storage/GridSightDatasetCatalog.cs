@@ -15,7 +15,8 @@ public sealed record GridSightDataset(
     DateTimeOffset UploadedAtUtc,
     DateOnly? SurveyDate,
     int Version,
-    long? FeatureCount);
+    long? FeatureCount,
+    ulong? PointCount);
 
 public sealed class DatasetUploadTooLargeException(string message) : Exception(message);
 
@@ -138,8 +139,11 @@ public sealed class GridSightDatasetCatalog
                 throw new InvalidDataException("The uploaded byte count does not match the Content-Length header.");
 
             var featureCount = type == "PointCloud"
-                ? ValidatePointCloud(stagingPath, safeFileName, totalBytes)
+                ? (long?)null
                 : await ValidateGeoJsonAsync(stagingPath, cancellationToken);
+            var pointCount = type == "PointCloud"
+                ? ValidatePointCloud(stagingPath, safeFileName, totalBytes)
+                : (ulong?)null;
 
             Directory.CreateDirectory(datasetDirectory);
             var finalPath = Path.Combine(datasetDirectory, safeFileName);
@@ -152,7 +156,7 @@ public sealed class GridSightDatasetCatalog
             var dataset = new GridSightDataset(id, displayName, type, safeFileName,
                 Path.Combine(id.ToString("N"), safeFileName), totalBytes,
                 Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(),
-                DateTimeOffset.UtcNow, surveyDate, version, featureCount);
+                DateTimeOffset.UtcNow, surveyDate, version, featureCount, pointCount);
             _datasets.Add(dataset);
             await SaveCatalogueAsync(cancellationToken);
             return dataset;
@@ -253,7 +257,7 @@ public sealed class GridSightDatasetCatalog
         return count;
     }
 
-    private static long? ValidatePointCloud(string path, string fileName, long fileLength)
+    private static ulong ValidatePointCloud(string path, string fileName, long fileLength)
     {
         Span<byte> header = stackalloc byte[375];
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -289,6 +293,6 @@ public sealed class GridSightDatasetCatalog
             throw new InvalidDataException("The file header does not indicate LAZ compression; use a .las extension.");
         if (!isCompressed && pointCount > (ulong)((fileLength - headerSize) / recordLength))
             throw new InvalidDataException("The LAS file is shorter than its declared point record count.");
-        return null;
+        return pointCount;
     }
 }
