@@ -97,4 +97,24 @@ public sealed class GridSightJobQueueTests
         Assert.NotEqual(originalJob.OutputDirectory, retryJob.OutputDirectory);
         Assert.Contains("-retry-", retryJob.OutputDirectory);
     }
+
+    [Fact]
+    public async Task LosingExternalWorkerLeaseStopsActiveJobAndLeavesWaitingJobsQueued()
+    {
+        using var externalStop = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var queue = new GridSightJobQueue(async (_, _, token) =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return new GridSightJobResult(true);
+        }, maxQueuedJobs: 5, externalStopToken: externalStop.Token);
+        var activeId = await queue.SubmitAsync(Options(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var waitingId = await queue.SubmitAsync(Options(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
+        externalStop.Cancel();
+        await WaitForStateAsync(queue, activeId, GridSightJobState.Cancelled);
+        Assert.Equal(GridSightJobState.Queued, queue.GetJobs().Single(job => job.Id == waitingId).State);
+    }
+
 }
