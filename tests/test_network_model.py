@@ -64,6 +64,11 @@ def test_network_model_generates_supports_conductors_and_clearance_outputs(tmp_p
     assert len(model["structures"]) >= 2
     assert len(model["conductors"]) == result["conductor_span_count"] * 3
     assert all(len(coordinate) == 3 for conductor in model["conductors"] for coordinate in conductor["coordinates"])
+    assert len(model["vegetation_observations"]) == 1
+    observation = model["vegetation_observations"][0]
+    assert observation["vegetation_point_id"] == "10"
+    assert len(observation["coordinates"][0]) == 3
+    assert observation["nearest_conductor_distance_3d_metres"] >= 0
 
     summary = pd.read_csv(result["summary_path"])
     assert summary.loc[0, "corridor_id"] == "LINE-A"

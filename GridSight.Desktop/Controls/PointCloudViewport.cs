@@ -7,11 +7,14 @@ using System.Windows.Media;
 
 namespace GridSight.Desktop.Controls;
 
+public sealed record AssetInspection(string AssetId, string AssetType, IReadOnlyDictionary<string, string> Properties);
+
 public sealed class PointCloudViewport : FrameworkElement
 {
     private const int InteractivePointBudget = 20_000;
+    private const double HitTolerance = 12;
     private readonly List<CloudPoint> _points = [];
-    private readonly List<NetworkLine> _networkLines = [];
+    private readonly List<InspectableAsset> _assets = [];
     private readonly Dictionary<Color, Brush> _brushCache = [];
     private static readonly Brush BackgroundBrush = CreateFrozenBrush(Color.FromRgb(10, 17, 23));
     private static readonly Brush LabelBrush = CreateFrozenBrush(Color.FromRgb(177, 195, 205));
@@ -26,16 +29,23 @@ public sealed class PointCloudViewport : FrameworkElement
         CreateFrozenPen(Color.FromRgb(242, 190, 78), 2.0),
         CreateFrozenPen(Color.FromRgb(221, 126, 190), 2.0)
     ];
+    private static readonly Pen SelectedPen = CreateFrozenPen(Color.FromRgb(255, 255, 255), 4);
     private double _centerX, _centerY, _centerZ, _extent = 1;
     private double _yaw = -0.65, _pitch = 0.55, _zoom = 1;
     private Vector _pan;
-    private Point _lastMouse;
+    private Point _lastMouse, _mouseDownPosition;
     private MouseButton? _dragButton;
-    private bool _isInteracting;
+    private bool _isInteracting, _dragged;
+    private string? _selectedAssetId;
 
     public int PointCount => _points.Count;
-    public int NetworkLineCount => _networkLines.Count;
-    public event EventHandler? ViewChanged;
+    public int NetworkLineCount => _assets.Count(asset => asset.AssetType != "vegetation_observation");
+    public int AssetCount => _assets.Count;
+    public bool ShowGround { get; private set; } = true;
+    public bool ShowVegetation { get; private set; } = true;
+    public bool ShowSupports { get; private set; } = true;
+    public bool ShowConductors { get; private set; } = true;
+    public event Action<AssetInspection?>? AssetSelected;
 
     public PointCloudViewport()
     {
@@ -77,12 +87,8 @@ public sealed class PointCloudViewport : FrameworkElement
         double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
         for (var i = 0; i < count; i++)
         {
-            var x = reader.ReadDouble();
-            var y = reader.ReadDouble();
-            var z = reader.ReadDouble();
-            var red = reader.ReadByte();
-            var green = reader.ReadByte();
-            var blue = reader.ReadByte();
+            var x = reader.ReadDouble(); var y = reader.ReadDouble(); var z = reader.ReadDouble();
+            var red = reader.ReadByte(); var green = reader.ReadByte(); var blue = reader.ReadByte();
             var classification = reader.ReadByte();
             if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z)) continue;
             points.Add(new CloudPoint(x, y, z, Color.FromRgb(red, green, blue), classification));
@@ -96,9 +102,7 @@ public sealed class PointCloudViewport : FrameworkElement
         _brushCache.Clear();
         if (_points.Count > 0)
         {
-            _centerX = (minX + maxX) / 2;
-            _centerY = (minY + maxY) / 2;
-            _centerZ = (minZ + maxZ) / 2;
+            _centerX = (minX + maxX) / 2; _centerY = (minY + maxY) / 2; _centerZ = (minZ + maxZ) / 2;
             _extent = Math.Max(1, Math.Max(maxX - minX, Math.Max(maxY - minY, maxZ - minZ)));
         }
         ResetView();
@@ -106,7 +110,9 @@ public sealed class PointCloudViewport : FrameworkElement
 
     public void ClearNetworkModel()
     {
-        _networkLines.Clear();
+        _assets.Clear();
+        _selectedAssetId = null;
+        AssetSelected?.Invoke(null);
         InvalidateVisual();
     }
 
@@ -119,7 +125,7 @@ public sealed class PointCloudViewport : FrameworkElement
             modelType.GetString() != "synthetic_overhead_network")
             throw new InvalidDataException("The file is not a supported GridSight synthetic network model.");
 
-        var lines = new List<NetworkLine>();
+        var assets = new List<InspectableAsset>();
         if (root.TryGetProperty("structures", out var structures) && structures.ValueKind == JsonValueKind.Array)
         {
             foreach (var structure in structures.EnumerateArray())
@@ -128,7 +134,11 @@ public sealed class PointCloudViewport : FrameworkElement
                 var y = structure.GetProperty("y").GetDouble();
                 var baseZ = structure.GetProperty("base_z").GetDouble();
                 var topZ = structure.GetProperty("top_z").GetDouble();
-                lines.Add(new NetworkLine([new CloudCoordinate(x, y, baseZ), new CloudCoordinate(x, y, topZ)], SupportPen));
+                var properties = ReadProperties(structure);
+                assets.Add(new InspectableAsset(
+                    GetString(structure, "asset_id", "Support"), "support_structure",
+                    [new CloudCoordinate(x, y, baseZ), new CloudCoordinate(x, y, topZ)],
+                    SupportPen, new Point(x, y, topZ), properties));
             }
         }
 
@@ -137,23 +147,82 @@ public sealed class PointCloudViewport : FrameworkElement
             foreach (var conductor in conductors.EnumerateArray())
             {
                 var phase = conductor.TryGetProperty("phase", out var phaseValue) ? phaseValue.GetInt32() : 1;
-                var pen = ConductorPens[Math.Clamp(phase - 1, 0, ConductorPens.Length - 1)];
-                var coordinates = new List<CloudCoordinate>();
-                foreach (var coordinate in conductor.GetProperty("coordinates").EnumerateArray())
-                {
-                    if (coordinate.GetArrayLength() != 3)
-                        throw new InvalidDataException("Network conductor coordinates must contain X, Y and Z values.");
-                    coordinates.Add(new CloudCoordinate(
-                        coordinate[0].GetDouble(), coordinate[1].GetDouble(), coordinate[2].GetDouble()));
-                }
-                if (coordinates.Count >= 2) lines.Add(new NetworkLine(coordinates, pen));
+                var coordinates = ReadCoordinates(conductor.GetProperty("coordinates"));
+                if (coordinates.Count < 2) continue;
+                assets.Add(new InspectableAsset(
+                    GetString(conductor, "asset_id", "Conductor"), "overhead_conductor",
+                    coordinates, ConductorPens[Math.Clamp(phase - 1, 0, ConductorPens.Length - 1)],
+                    coordinates[coordinates.Count / 2], ReadProperties(conductor)));
             }
         }
 
-        _networkLines.Clear();
-        _networkLines.AddRange(lines);
+        if (root.TryGetProperty("vegetation_observations", out var observations) &&
+            observations.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var observation in observations.EnumerateArray())
+            {
+                var coordinates = ReadCoordinates(observation.GetProperty("coordinates"));
+                if (coordinates.Count != 1) continue;
+                var distance = observation.TryGetProperty("nearest_conductor_distance_3d_metres", out var distanceValue)
+                    ? distanceValue.GetDouble() : double.NaN;
+                var colour = distance < 5 ? Color.FromRgb(239, 91, 83)
+                    : distance < 10 ? Color.FromRgb(239, 178, 67) : Color.FromRgb(69, 185, 125);
+                var pen = CreateFrozenPen(colour, 1.5);
+                assets.Add(new InspectableAsset(
+                    GetString(observation, "vegetation_point_id", "Vegetation"), "vegetation_observation",
+                    coordinates, pen, coordinates[0], ReadProperties(observation)));
+            }
+        }
+
+        _assets.Clear();
+        _assets.AddRange(assets);
+        _selectedAssetId = null;
+        AssetSelected?.Invoke(null);
         InvalidateVisual();
     }
+
+    public void SetLayerVisibility(string layer, bool visible)
+    {
+        switch (layer)
+        {
+            case "ground": ShowGround = visible; break;
+            case "vegetation": ShowVegetation = visible; break;
+            case "supports": ShowSupports = visible; break;
+            case "conductors": ShowConductors = visible; break;
+        }
+        InvalidateVisual();
+    }
+
+    private static List<CloudCoordinate> ReadCoordinates(JsonElement element)
+    {
+        var coordinates = new List<CloudCoordinate>();
+        foreach (var coordinate in element.EnumerateArray())
+        {
+            if (coordinate.ValueKind != JsonValueKind.Array || coordinate.GetArrayLength() != 3)
+                throw new InvalidDataException("3D asset coordinates must contain X, Y and Z values.");
+            coordinates.Add(new CloudCoordinate(coordinate[0].GetDouble(), coordinate[1].GetDouble(), coordinate[2].GetDouble()));
+        }
+        return coordinates;
+    }
+
+    private static Dictionary<string, string> ReadProperties(JsonElement element)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in element.EnumerateObject())
+            result[property.Name] = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString() ?? string.Empty,
+                JsonValueKind.Number => property.Value.GetRawText(),
+                JsonValueKind.True => "True",
+                JsonValueKind.False => "False",
+                JsonValueKind.Null => "—",
+                _ => property.Value.GetRawText()
+            };
+        return result;
+    }
+
+    private static string GetString(JsonElement element, string name, string fallback) =>
+        element.TryGetProperty(name, out var value) ? value.ToString() : fallback;
 
     private static string? ReadAsciiLine(BinaryReader reader)
     {
@@ -168,15 +237,18 @@ public sealed class PointCloudViewport : FrameworkElement
         return System.Text.Encoding.ASCII.GetString(bytes.ToArray());
     }
 
+    public void ClearSelection()
+    {
+        _selectedAssetId = null;
+        AssetSelected?.Invoke(null);
+        InvalidateVisual();
+    }
+
     public void ResetView()
     {
-        _yaw = -0.65;
-        _pitch = 0.55;
-        _zoom = 1;
-        _pan = new Vector();
+        _yaw = -0.65; _pitch = 0.55; _zoom = 1; _pan = new Vector();
         _isInteracting = false;
         InvalidateVisual();
-        ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -193,91 +265,138 @@ public sealed class PointCloudViewport : FrameworkElement
         var cosYaw = Math.Cos(_yaw); var sinYaw = Math.Sin(_yaw);
         var cosPitch = Math.Cos(_pitch); var sinPitch = Math.Sin(_pitch);
         var fit = Math.Min(Math.Max(ActualWidth - 100, 50), Math.Max(ActualHeight - 100, 50)) / _extent * _zoom;
-        var cx = ActualWidth / 2 + _pan.X;
-        var cy = ActualHeight / 2 + _pan.Y;
-        var stride = _isInteracting
-            ? Math.Max(1, (int)Math.Ceiling(_points.Count / (double)InteractivePointBudget))
-            : 1;
+        var cx = ActualWidth / 2 + _pan.X; var cy = ActualHeight / 2 + _pan.Y;
+        var stride = _isInteracting ? Math.Max(1, (int)Math.Ceiling(_points.Count / (double)InteractivePointBudget)) : 1;
         var renderedCount = 0;
 
-        // Render a deterministic subset while moving, then restore full detail on release.
         for (var index = 0; index < _points.Count; index += stride)
         {
             var point = _points[index];
-            var x = point.X - _centerX;
-            var y = point.Y - _centerY;
-            var z = point.Z - _centerZ;
-            var rotatedX = x * cosYaw - y * sinYaw;
-            var rotatedY = x * sinYaw + y * cosYaw;
-            var screenY = rotatedY * cosPitch - z * sinPitch;
-            var depth = rotatedY * sinPitch + z * cosPitch;
-            var px = cx + rotatedX * fit;
-            var py = cy - screenY * fit;
-            if (px < -3 || px > ActualWidth + 3 || py < -3 || py > ActualHeight + 3) continue;
-
-            var shade = Math.Clamp(0.72 + (depth / _extent) * 0.35, 0.45, 1.15);
-            var shadeBucket = (int)Math.Clamp(Math.Round((shade - 0.45) / 0.70 * 15), 0, 15);
-            var quantisedShade = 0.45 + shadeBucket * (0.70 / 15);
-            var colour = Color.FromRgb(
-                (byte)Math.Clamp(point.Colour.R * quantisedShade, 0, 255),
-                (byte)Math.Clamp(point.Colour.G * quantisedShade, 0, 255),
-                (byte)Math.Clamp(point.Colour.B * quantisedShade, 0, 255));
-            dc.DrawEllipse(GetPointBrush(colour), null, new Point(px, py), 1.6, 1.6);
+            if (point.Classification == 2 && !ShowGround) continue;
+            if (point.Classification is 3 or 4 or 5 && !ShowVegetation) continue;
+            var projected = Project(new CloudCoordinate(point.X, point.Y, point.Z), cosYaw, sinYaw, cosPitch, fit, cx, cy);
+            if (!IsVisible(projected)) continue;
+            var colour = Shade(point.Colour, point, cosYaw, sinYaw, cosPitch);
+            dc.DrawEllipse(GetPointBrush(colour), null, projected, 1.6, 1.6);
             renderedCount++;
         }
 
-        // Draw the network over the point returns so conductor spans remain visible.
-        foreach (var line in _networkLines)
+        foreach (var asset in _assets)
         {
-            for (var i = 1; i < line.Coordinates.Count; i++)
+            if (!IsLayerVisible(asset.AssetType)) continue;
+            if (asset.AssetType == "vegetation_observation")
             {
-                var a = Project(line.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
-                var b = Project(line.Coordinates[i], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
-                dc.DrawLine(line.Pen, a, b);
+                var position = Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                if (IsVisible(position))
+                {
+                    var colour = asset.Pen.Brush;
+                    dc.DrawEllipse(colour, null, position, 3.8, 3.8);
+                }
+            }
+            else
+            {
+                for (var i = 1; i < asset.Coordinates.Count; i++)
+                {
+                    var a = Project(asset.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                    var b = Project(asset.Coordinates[i], cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                    dc.DrawLine(asset.Pen, a, b);
+                }
+            }
+
+            if (asset.AssetId == _selectedAssetId)
+            {
+                if (asset.AssetType == "vegetation_observation")
+                    dc.DrawEllipse(null, SelectedPen, Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy), 8, 8);
+                else
+                    for (var i = 1; i < asset.Coordinates.Count; i++)
+                        dc.DrawLine(SelectedPen,
+                            Project(asset.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, fit, cx, cy),
+                            Project(asset.Coordinates[i], cosYaw, sinYaw, cosPitch, fit, cx, cy));
             }
         }
 
-        var detailLabel = stride > 1
-            ? $"{renderedCount:N0} preview points while moving  •  {_points.Count:N0} full detail on release"
-            : $"{_points.Count:N0} points";
-        var networkLabel = _networkLines.Count > 0 ? $"  •  {_networkLines.Count:N0} network lines" : string.Empty;
-        DrawLabel(dc, $"{detailLabel}{networkLabel}  •  drag: orbit  •  right-drag: pan  •  wheel: zoom", 14, 14);
+        var detailLabel = stride > 1 ? $"{renderedCount:N0} preview points while moving • {_points.Count:N0} full detail on release" : $"{_points.Count:N0} points";
+        DrawLabel(dc, $"{detailLabel} • {_assets.Count:N0} inspectable assets • click an asset to inspect", 14, 14);
         DrawAxis(dc);
     }
 
-    private Point Project(
-        CloudCoordinate coordinate, double cosYaw, double sinYaw, double cosPitch, double sinPitch,
-        double fit, double cx, double cy)
+    private static Color Shade(Color source, CloudPoint point, double cosYaw, double sinYaw, double cosPitch)
     {
-        var x = coordinate.X - _centerX;
-        var y = coordinate.Y - _centerY;
-        var z = coordinate.Z - _centerZ;
+        var y = (point.X - 0) * 0; // Keep the classification colour stable during camera movement.
+        _ = y; _ = cosYaw; _ = sinYaw; _ = cosPitch;
+        return source;
+    }
+
+    private bool IsLayerVisible(string assetType) => assetType switch
+    {
+        "support_structure" => ShowSupports,
+        "overhead_conductor" => ShowConductors,
+        "vegetation_observation" => ShowVegetation,
+        _ => true
+    };
+
+    private bool IsVisible(Point point) => point.X >= -10 && point.X <= ActualWidth + 10 && point.Y >= -10 && point.Y <= ActualHeight + 10;
+
+    private Point Project(CloudCoordinate coordinate, double cosYaw, double sinYaw, double cosPitch, double fit, double cx, double cy)
+    {
+        var x = coordinate.X - _centerX; var y = coordinate.Y - _centerY; var z = coordinate.Z - _centerZ;
         var rotatedX = x * cosYaw - y * sinYaw;
         var rotatedY = x * sinYaw + y * cosYaw;
-        var screenY = rotatedY * cosPitch - z * sinPitch;
+        var screenY = rotatedY * cosPitch - z * Math.Sin(_pitch);
         return new Point(cx + rotatedX * fit, cy - screenY * fit);
+    }
+
+    private AssetInspection? FindAsset(Point screenPoint)
+    {
+        var fit = Math.Min(Math.Max(ActualWidth - 100, 50), Math.Max(ActualHeight - 100, 50)) / _extent * _zoom;
+        var cx = ActualWidth / 2 + _pan.X; var cy = ActualHeight / 2 + _pan.Y;
+        var cosYaw = Math.Cos(_yaw); var sinYaw = Math.Sin(_yaw); var cosPitch = Math.Cos(_pitch);
+        InspectableAsset? nearest = null;
+        var nearestDistance = HitTolerance;
+        foreach (var asset in _assets)
+        {
+            if (!IsLayerVisible(asset.AssetType)) continue;
+            if (asset.AssetType == "vegetation_observation")
+            {
+                var position = Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                var distance = (position - screenPoint).Length;
+                if (distance < nearestDistance) { nearestDistance = distance; nearest = asset; }
+                continue;
+            }
+            for (var i = 1; i < asset.Coordinates.Count; i++)
+            {
+                var a = Project(asset.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                var b = Project(asset.Coordinates[i], cosYaw, sinYaw, cosPitch, fit, cx, cy);
+                var distance = DistanceToSegment(screenPoint, a, b);
+                if (distance < nearestDistance) { nearestDistance = distance; nearest = asset; }
+            }
+        }
+        return nearest is null ? null : new AssetInspection(nearest.AssetId, nearest.AssetType, nearest.Properties);
+    }
+
+    private static double DistanceToSegment(Point point, Point a, Point b)
+    {
+        var segment = b - a;
+        var lengthSquared = segment.LengthSquared;
+        if (lengthSquared <= 1e-9) return (point - a).Length;
+        var t = Math.Clamp(Vector.Multiply(point - a, segment) / lengthSquared, 0, 1);
+        return (point - (a + t * segment)).Length;
     }
 
     private Brush GetPointBrush(Color colour)
     {
         if (_brushCache.TryGetValue(colour, out var brush)) return brush;
-        brush = CreateFrozenBrush(colour);
-        _brushCache.Add(colour, brush);
-        return brush;
+        brush = CreateFrozenBrush(colour); _brushCache.Add(colour, brush); return brush;
     }
 
     private static SolidColorBrush CreateFrozenBrush(Color colour)
     {
-        var brush = new SolidColorBrush(colour);
-        brush.Freeze();
-        return brush;
+        var brush = new SolidColorBrush(colour); brush.Freeze(); return brush;
     }
 
     private static Pen CreateFrozenPen(Color colour, double thickness)
     {
-        var pen = new Pen(CreateFrozenBrush(colour), thickness);
-        pen.Freeze();
-        return pen;
+        var pen = new Pen(CreateFrozenBrush(colour), thickness); pen.Freeze(); return pen;
     }
 
     private void DrawGrid(DrawingContext dc)
@@ -292,9 +411,7 @@ public sealed class PointCloudViewport : FrameworkElement
         dc.DrawLine(AxisXPen, origin, new Point(origin.X + 28, origin.Y));
         dc.DrawLine(AxisYPen, origin, new Point(origin.X, origin.Y - 28));
         dc.DrawLine(AxisZPen, origin, new Point(origin.X + 18, origin.Y - 18));
-        DrawLabel(dc, "X", origin.X + 30, origin.Y - 8);
-        DrawLabel(dc, "Y", origin.X - 5, origin.Y - 43);
-        DrawLabel(dc, "Z", origin.X + 20, origin.Y - 34);
+        DrawLabel(dc, "X", origin.X + 30, origin.Y - 8); DrawLabel(dc, "Y", origin.X - 5, origin.Y - 43); DrawLabel(dc, "Z", origin.X + 20, origin.Y - 34);
     }
 
     private static void DrawLabel(DrawingContext dc, string value, double x, double y)
@@ -308,58 +425,53 @@ public sealed class PointCloudViewport : FrameworkElement
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
-        _dragButton = e.ChangedButton;
-        _lastMouse = e.GetPosition(this);
-        CaptureMouse();
-        e.Handled = true;
+        _dragButton = e.ChangedButton; _lastMouse = e.GetPosition(this); _mouseDownPosition = _lastMouse; _dragged = false;
+        CaptureMouse(); e.Handled = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
         if (_dragButton is null || e.LeftButton != MouseButtonState.Pressed && e.RightButton != MouseButtonState.Pressed) return;
-        var current = e.GetPosition(this);
-        var delta = current - _lastMouse;
-        _lastMouse = current;
+        var current = e.GetPosition(this); var delta = current - _lastMouse; _lastMouse = current;
+        if ((current - _mouseDownPosition).Length > 4) _dragged = true;
         if (_dragButton == MouseButton.Left)
         {
-            _yaw += delta.X * 0.008;
-            _pitch = Math.Clamp(_pitch + delta.Y * 0.008, -1.5, 1.5);
+            _yaw += delta.X * 0.008; _pitch = Math.Clamp(_pitch + delta.Y * 0.008, -1.5, 1.5);
         }
-        else
-        {
-            _pan += (Vector)delta;
-        }
-        _isInteracting = true;
-        InvalidateVisual();
+        else _pan += (Vector)delta;
+        _isInteracting = true; InvalidateVisual();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
-        _dragButton = null;
-        _isInteracting = false;
-        ReleaseMouseCapture();
+        var button = _dragButton;
+        _dragButton = null; _isInteracting = false; ReleaseMouseCapture();
+        if (button == MouseButton.Left && !_dragged)
+        {
+            var hit = FindAsset(e.GetPosition(this));
+            _selectedAssetId = hit?.AssetId;
+            AssetSelected?.Invoke(hit);
+        }
         InvalidateVisual();
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
-        base.OnLostMouseCapture(e);
-        _dragButton = null;
-        _isInteracting = false;
-        InvalidateVisual();
+        base.OnLostMouseCapture(e); _dragButton = null; _isInteracting = false; InvalidateVisual();
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
         _zoom = Math.Clamp(_zoom * (e.Delta > 0 ? 1.18 : 1 / 1.18), 0.05, 40);
-        InvalidateVisual();
-        e.Handled = true;
+        InvalidateVisual(); e.Handled = true;
     }
 
     private sealed record CloudPoint(double X, double Y, double Z, Color Colour, byte Classification);
     private sealed record CloudCoordinate(double X, double Y, double Z);
-    private sealed record NetworkLine(IReadOnlyList<CloudCoordinate> Coordinates, Pen Pen);
+    private sealed record InspectableAsset(
+        string AssetId, string AssetType, IReadOnlyList<CloudCoordinate> Coordinates,
+        Pen Pen, CloudCoordinate Anchor, IReadOnlyDictionary<string, string> Properties);
 }

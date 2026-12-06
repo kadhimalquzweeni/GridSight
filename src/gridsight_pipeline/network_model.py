@@ -332,6 +332,17 @@ def analyse_network_clearance(
             "phase": feature["properties"]["phase"],
             "coordinates": coordinates,
         })
+    viewer_vegetation = []
+    for index in range(len(vegetation)):
+        source = vegetation.iloc[index]
+        viewer_x, viewer_y = viewer_transformer.transform(
+            float(source.geometry.x), float(source.geometry.y)
+        )
+        viewer_vegetation.append({
+            **clearance_rows[index],
+            "coordinates": [[float(viewer_x), float(viewer_y), float(source["z_coordinate"])]],
+        })
+
     model = {
         "model_type": "synthetic_overhead_network",
         "coordinate_reference_system": source_crs,
@@ -347,6 +358,7 @@ def analyse_network_clearance(
         },
         "structures": viewer_structures,
         "conductors": viewer_conductors,
+        "vegetation_observations": viewer_vegetation,
     }
     model_path.write_text(json.dumps(model, indent=2), encoding="utf-8")
     LOGGER.info(
