@@ -32,4 +32,20 @@ public sealed class SqliteAnalysisRunRepositoryTests
         await repository.InitializeAsync();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => repository.GetRecentRunsAsync(limit));
     }
+    [Fact]
+    public async Task RepositoryMarksRunningAnalysisAsInterruptedAfterRestart()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"gridsight-{Guid.NewGuid():N}", "runs.db");
+        var repository = new SqliteAnalysisRunRepository(databasePath);
+        await repository.InitializeAsync();
+        var runId = Guid.NewGuid();
+        await repository.CreateRunAsync(new AnalysisRun(runId, DateTimeOffset.UtcNow, null, "Running",
+            "LiDAR", "corridor.geojson", "survey.las", "output", 25, null, "", ""));
+        Assert.Equal(1, await repository.MarkInterruptedRunsAsync(DateTimeOffset.UtcNow));
+        var recovered = Assert.Single(await repository.GetRecentRunsAsync());
+        Assert.Equal("Failed", recovered.Status);
+        Assert.NotNull(recovered.CompletedAtUtc);
+        Assert.Contains("stopped", recovered.StandardError, StringComparison.OrdinalIgnoreCase);
+    }
+
 }
