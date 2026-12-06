@@ -118,6 +118,9 @@ public static class DatasetApiEndpoints
                 dataset.Version,
                 coordinateReferenceSystem = spatial.CoordinateReferenceSystem,
                 horizontalUnits = spatial.HorizontalUnits,
+                verticalUnits = spatial.VerticalUnits,
+                minimumZ = spatial.MinZ,
+                maximumZ = spatial.MaxZ,
                 bounds,
                 geometry = new { type = "Polygon", coordinates = new[] { ring } },
                 previewKind = dataset.DatasetType == "PointCloud" ? "Point-cloud coverage footprint" : "Feature collection extent",
@@ -150,11 +153,15 @@ public static class DatasetApiEndpoints
                 .Select(item =>
                 {
                     var candidate = item.SpatialMetadata!;
-                    var sourceCrsKnown = !source.CoordinateReferenceSystem.StartsWith("Not declared", StringComparison.Ordinal)
-                        && !source.CoordinateReferenceSystem.StartsWith("LAS GeoTIFF CRS keys declared", StringComparison.Ordinal);
-                    var candidateCrsKnown = !candidate.CoordinateReferenceSystem.StartsWith("Not declared", StringComparison.Ordinal)
-                        && !candidate.CoordinateReferenceSystem.StartsWith("LAS GeoTIFF CRS keys declared", StringComparison.Ordinal);
-                    var comparable = sourceCrsKnown && candidateCrsKnown
+                    var sourceCrsKnown = source.CoordinateReferenceSystem.StartsWith("OGC:CRS84", StringComparison.Ordinal)
+                        || source.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                        || source.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal);
+                    var candidateCrsKnown = candidate.CoordinateReferenceSystem.StartsWith("OGC:CRS84", StringComparison.Ordinal)
+                        || candidate.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                        || candidate.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal);
+                    var sourceUnitsKnown = source.HorizontalUnits is "degrees" or "Defined by CRS declaration";
+                    var candidateUnitsKnown = candidate.HorizontalUnits is "degrees" or "Defined by CRS declaration";
+                    var comparable = sourceCrsKnown && candidateCrsKnown && sourceUnitsKnown && candidateUnitsKnown
                         && string.Equals(source.CoordinateReferenceSystem, candidate.CoordinateReferenceSystem, StringComparison.Ordinal)
                         && string.Equals(source.HorizontalUnits, candidate.HorizontalUnits, StringComparison.Ordinal);
                     if (!comparable)
