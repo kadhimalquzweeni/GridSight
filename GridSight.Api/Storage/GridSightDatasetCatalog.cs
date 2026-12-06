@@ -437,7 +437,7 @@ public sealed class GridSightDatasetCatalog
         var maxX = ReadDouble(header, 179); var minX = ReadDouble(header, 187);
         var maxY = ReadDouble(header, 195); var minY = ReadDouble(header, 203);
         var maxZ = ReadDouble(header, 211); var minZ = ReadDouble(header, 219);
-        if (new[] { minX, minY, maxX, maxY, minZ, maxZ }.All(double.IsFinite)
+        if (!new[] { minX, minY, maxX, maxY, minZ, maxZ }.All(double.IsFinite)
             || minX > maxX || minY > maxY || minZ > maxZ)
             throw new InvalidDataException("The LAS/LAZ header contains invalid coordinate bounds.");
         var crs = ReadLasCrsDescription(stream, header, headerSize, fileLength);
