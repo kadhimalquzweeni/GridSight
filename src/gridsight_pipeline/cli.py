@@ -93,6 +93,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if (uses_point_cloud_tools or args.desktop_preview or args.network_model) and not args.point_cloud:
         build_parser().error("PDAL and Open3D options require --point-cloud")
 
+    if args.orchestrated and args.network_model:
+        build_parser().error("--network-model is not yet available with --orchestrated")
+
     if args.orchestrated:
         try:
             from gridsight_pipeline.orchestration import run_corridor_analysis
@@ -234,6 +237,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         corridor_summary = Path(args.output) / corridor_name
         if corridor_summary.is_file():
             summary_paths.append(corridor_summary)
+        if args.network_model:
+            network_summary = Path(args.output) / "network_clearance_summary.csv"
+            if network_summary.is_file():
+                summary_paths.append(network_summary)
         map_path, report_path = generate_visual_report(args.corridor, geojson_path, args.output, summary_paths)
     except Exception:
         logging.exception("Could not generate the visual report")

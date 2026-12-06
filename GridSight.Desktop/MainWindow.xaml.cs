@@ -327,7 +327,7 @@ public partial class MainWindow : Window
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
         var names = inputType == "LiDAR"
-            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
+            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "network_model.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
             : new[] { "corridor_preview.geojson", "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
         return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
         {

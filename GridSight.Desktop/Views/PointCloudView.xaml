@@ -29,7 +29,11 @@
                         <TextBlock Text="● Ground" Foreground="#7D8B96" Margin="0,0,14,0"/>
                         <TextBlock Text="● Low vegetation" Foreground="#3AB669" Margin="0,0,14,0"/>
                         <TextBlock Text="● Medium vegetation" Foreground="#EBB74A" Margin="0,0,14,0"/>
-                        <TextBlock Text="● High vegetation" Foreground="#E0695B"/>
+                        <TextBlock Text="● High vegetation" Foreground="#E0695B" Margin="0,0,14,0"/>
+                        <TextBlock Text="━ Supports" Foreground="#C2CDD6" Margin="0,0,14,0"/>
+                        <TextBlock Text="━ Phase A" Foreground="#41C6DC" Margin="0,0,14,0"/>
+                        <TextBlock Text="━ Phase B" Foreground="#F2BE4E" Margin="0,0,14,0"/>
+                        <TextBlock Text="━ Phase C" Foreground="#DD7EBE"/>
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Right" Text="Drag to orbit  •  Right-drag to pan  •  Scroll to zoom" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center"/>
                 </DockPanel>

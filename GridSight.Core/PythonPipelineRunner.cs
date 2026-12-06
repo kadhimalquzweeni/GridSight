@@ -91,6 +91,7 @@ public sealed class PythonPipelineRunner(string workingDirectory)
             startInfo.ArgumentList.Add("--point-cloud");
             startInfo.ArgumentList.Add(options.PointCloudPath!);
             startInfo.ArgumentList.Add("--desktop-preview");
+            startInfo.ArgumentList.Add("--network-model");
             startInfo.ArgumentList.Add("--vegetation-classes");
             foreach (var classification in options.VegetationClasses)
                 startInfo.ArgumentList.Add(classification.ToString(CultureInfo.InvariantCulture));
