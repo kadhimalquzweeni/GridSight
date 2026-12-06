@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private Process? _terminalProcess;
     private bool _terminalCommandRunning;
     private string? _terminalCompletionSignalPath;
+    private string? _latestOutputDirectory;
 
     public MainWindow()
     {
@@ -362,10 +363,10 @@ public partial class MainWindow : Window
             DashboardView.ProviderText.Text = _configuration!.DatabaseProvider;
             DashboardView.RecentRunsList.ItemsSource = runs.Take(6).ToArray();
             DatabaseStatusText.Text = $"{_configuration.DatabaseProvider} connected";
-            var outputDirectory = Path.IsPathRooted(_configuration.Job.OutputDirectory)
+            var configuredOutputDirectory = Path.IsPathRooted(_configuration.Job.OutputDirectory)
                 ? _configuration.Job.OutputDirectory
                 : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), _configuration.Job.OutputDirectory));
-            LoadMapPreview(outputDirectory);
+            LoadMapPreview(_latestOutputDirectory ?? configuredOutputDirectory);
         }
         catch (Exception exception)
         {
@@ -377,6 +378,7 @@ public partial class MainWindow : Window
 
     private void LoadMapPreview(string outputDirectory)
     {
+        _latestOutputDirectory = outputDirectory;
         var mapPath = Path.Combine(outputDirectory, "corridor_map.png");
         if (!File.Exists(mapPath))
         {
@@ -454,10 +456,10 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / MAP", "Interactive spatial viewer", "Explore corridor geometry and vegetation observations, then inspect individual feature attributes.");
-        var outputDirectory = Path.IsPathRooted(_configuration!.Job.OutputDirectory)
+        var configuredOutputDirectory = Path.IsPathRooted(_configuration!.Job.OutputDirectory)
             ? _configuration.Job.OutputDirectory
             : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), _configuration.Job.OutputDirectory));
-        LoadInteractiveMap(outputDirectory);
+        LoadInteractiveMap(_latestOutputDirectory ?? configuredOutputDirectory);
     }
 
     private void AnalysisNavButton_Click(object sender, RoutedEventArgs e)
