@@ -21,7 +21,8 @@ public sealed record GridSightJobSnapshot(
     GridSightJobState State,
     int ProgressPercent,
     string Stage,
-    string? Error);
+    string? Error,
+    string OutputDirectory);
 
 public sealed record GridSightJobResult(bool Succeeded, string? Error = null);
 
@@ -45,7 +46,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
         public string? Error { get; set; }
         public CancellationTokenSource Cancellation { get; } = new();
         public GridSightJobSnapshot Snapshot() => new(Id, SubmittedAtUtc, StartedAtUtc,
-            CompletedAtUtc, State, ProgressPercent, Stage, Error);
+            CompletedAtUtc, State, ProgressPercent, Stage, Error, Options.OutputDirectory);
         public GridSightPersistedJob Persisted() => new(Id, SubmittedAtUtc, StartedAtUtc,
             CompletedAtUtc, State.ToString(), ProgressPercent, Stage, Error,
             JsonSerializer.Serialize(Options));
