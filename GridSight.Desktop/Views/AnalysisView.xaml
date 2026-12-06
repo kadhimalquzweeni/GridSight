@@ -94,7 +94,10 @@
                                     <DataGridTextColumn Header="STAGE" Binding="{Binding Stage}" Width="*"/>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock Grid.Row="3" Text="Select a queued or running job and use Cancel run to stop it. Run records and artifacts are persisted in the configured database." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap"/>
+                            <DockPanel Grid.Row="3" LastChildFill="True">
+                                <Button x:Name="RetryJobButton" Content="Retry selected" IsEnabled="False" DockPanel.Dock="Right" MinWidth="110" Height="30" MinHeight="30" Padding="8,4" Margin="8,0,0,0"/>
+                                <TextBlock Text="Select a queued or running job to cancel, or a failed/cancelled job to retry." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
                         </Grid>
                     </Border>
     </Grid>
