@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private string? _configurationPath;
     private GridSightConfiguration? _configuration;
     private IAnalysisRunRepository? _repository;
+    private GridSightJobQueue? _jobQueue;
     private CancellationTokenSource? _runCancellation;
     private bool _isRunning;
     private Process? _terminalProcess;
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
             _repositoryRoot = FindRepositoryRoot();
             _configurationPath = Path.Combine(_repositoryRoot, "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
+            InitializeJobQueue();
             AnalysisView.CorridorPathBox.Text = _configuration.Job.CorridorPath;
             AnalysisView.InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
             AnalysisView.InputTypeCombo.SelectedIndex = string.IsNullOrWhiteSpace(_configuration.Job.VegetationPath) ? 1 : 0;
@@ -234,112 +236,7 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void RunAnalysis_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isRunning) return;
-        try
-        {
-            var options = BuildJobOptions();
-            var errors = options.Validate();
-            if (errors.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
-            var root = _repositoryRoot!;
-            var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
-            var runner = new PythonPipelineRunner(workingDirectory);
-            await runner.EnsurePipelineAvailableAsync(options.PythonExecutable);
-            var inputType = options.PointCloudPath is null ? "Vector" : "LiDAR";
-            var inputPath = options.VegetationPath ?? options.PointCloudPath!;
-            var outputDirectory = Path.IsPathRooted(options.OutputDirectory)
-                ? options.OutputDirectory
-                : Path.GetFullPath(Path.Combine(workingDirectory, options.OutputDirectory));
-            var runId = Guid.NewGuid();
-            var repository = await GetRepositoryAsync();
-            await repository.CreateRunAsync(new AnalysisRun(runId, DateTimeOffset.UtcNow, null, "Running",
-                inputType, options.CorridorPath, inputPath, options.OutputDirectory, options.BufferMeters,
-                null, string.Empty, string.Empty));
-
-            _isRunning = true;
-            _runCancellation = new CancellationTokenSource();
-            SetRunningState(true);
-            AnalysisView.ConsoleOutputBox.Clear();
-            AppendConsole($"GridSight run {runId}");
-            AppendConsole($"Input type: {inputType}");
-            AppendConsole($"Database: {_configuration.DatabaseProvider}");
-            AppendConsole($"Python: {options.PythonExecutable}");
-            AppendConsole("Starting Python geospatial pipeline…");
-
-            string standardOutput = string.Empty;
-            string standardError = string.Empty;
-            var exitCode = -1;
-            try
-            {
-                var pipelineProgress = new Progress<PipelineProgress>(update =>
-                {
-                    if (!string.IsNullOrWhiteSpace(update.Message))
-                        AppendConsole(update.IsError ? $"[Python] {update.Message}" : update.Message);
-                    AnalysisView.RunProgressBar.IsIndeterminate = false;
-                    AnalysisView.RunProgressBar.Value = update.Percent;
-                    AnalysisView.RunStatusText.Text = update.Stage;
-                });
-                var result = await runner.RunAsync(options, pipelineProgress, _runCancellation.Token);
-                standardOutput = result.StandardOutput;
-                standardError = result.StandardError;
-                exitCode = result.ExitCode;
-                var artifacts = DiscoverArtifacts(options, inputType, runId, outputDirectory);
-                if (exitCode == 0 && repository is ISpatialAnalysisRepository spatialRepository)
-                {
-                    foreach (var artifact in artifacts.Where(item => item.FileName.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var path = Path.Combine(outputDirectory, artifact.RelativePath);
-                        await spatialRepository.StoreGeoJsonFeaturesAsync(runId, path, _runCancellation.Token);
-                    }
-                }
-                var status = exitCode == 0 ? "Succeeded" : "Failed";
-                await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, status, exitCode,
-                    standardOutput, standardError, artifacts);
-                AppendConsole(exitCode == 0 ? $"Run completed successfully. Run ID: {runId}" : $"Run failed with exit code {exitCode}.");
-                AnalysisView.RunStatusText.Text = exitCode == 0 ? "Analysis completed successfully" : $"Analysis failed (exit {exitCode})";
-                if (exitCode == 0)
-                {
-                    LoadMapPreview(outputDirectory);
-                    AppendConsole($"Outputs saved to {outputDirectory}");
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                standardError = "Analysis cancelled by user.";
-                await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, "Cancelled", null,
-                    standardOutput, standardError, []);
-                AppendConsole(standardError);
-                AnalysisView.RunStatusText.Text = "Analysis cancelled";
-            }
-            catch (Exception exception)
-            {
-                standardError = string.IsNullOrWhiteSpace(standardError) ? exception.ToString() : $"{standardError}{Environment.NewLine}{exception}";
-                try
-                {
-                    await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, "Failed", exitCode < 0 ? null : exitCode,
-                        standardOutput, standardError, []);
-                }
-                catch (Exception persistenceException) { AppendConsole($"Could not persist failure: {persistenceException.Message}"); }
-                AppendConsole($"ERROR: {exception.Message}");
-                AnalysisView.RunStatusText.Text = "Analysis failed";
-            }
-            await RefreshDashboardAsync();
-            await RefreshHistoryAsync();
-        }
-        catch (Exception exception)
-        {
-            ShowError("Unable to start analysis", exception);
-            AnalysisView.RunStatusText.Text = "Ready to analyse";
-        }
-        finally
-        {
-            _runCancellation?.Dispose();
-            _runCancellation = null;
-            _isRunning = false;
-            SetRunningState(false);
-        }
-    }
+    private async void RunAnalysis_Click(object sender, RoutedEventArgs e) => await QueueAnalysisAsync();
 
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
@@ -781,7 +678,7 @@ public partial class MainWindow : Window
         return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
     }
 
-    private void CancelRun_Click(object sender, RoutedEventArgs e) => _runCancellation?.Cancel();
+    private void CancelRun_Click(object sender, RoutedEventArgs e) => CancelQueuedJob();
 
     private void OpenOutputFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -818,6 +715,7 @@ public partial class MainWindow : Window
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
         _runCancellation?.Cancel();
+        if (_jobQueue is not null) await _jobQueue.DisposeAsync();
         if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
         _terminalProcess?.Dispose();
         if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
