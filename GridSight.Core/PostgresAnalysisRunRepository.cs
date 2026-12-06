@@ -42,6 +42,7 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
                 last_modified_utc TIMESTAMPTZ NOT NULL
             );
             CREATE INDEX IF NOT EXISTS ix_analysis_runs_started_at ON analysis_runs(started_at_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_analysis_runs_output_directory ON analysis_runs(output_directory);
             CREATE INDEX IF NOT EXISTS ix_analysis_artifacts_run ON analysis_artifacts(analysis_run_id);
             CREATE TABLE IF NOT EXISTS analysis_features (
                 id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
