@@ -1,12 +1,49 @@
 import json
 
 import geopandas as gpd
+import laspy
 import numpy as np
+import pandas as pd
 import pytest
+from pyproj import CRS, Transformer
 
 from gridsight_pipeline.network_model import analyse_network_clearance
 from gridsight_pipeline.work_planning import _point_segment_distance, assess_span_work_plan
-from test_network_model import _write_test_inputs
+
+
+def _write_test_inputs(tmp_path):
+    corridor = tmp_path / "corridor.geojson"
+    corridor.write_text(
+        '{"type":"FeatureCollection","name":"corridor",'
+        '"crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},'
+        '"features":[{"type":"Feature","properties":{"corridor_id":"LINE-A"},'
+        '"geometry":{"type":"LineString","coordinates":[[-1.08,53.96],[-1.07,53.96]]}}]}',
+        encoding="utf-8",
+    )
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
+    x, y = transformer.transform([-1.075] * 3, [53.96005, 53.96006, 53.96007])
+    header = laspy.LasHeader(point_format=3, version="1.2")
+    header.add_crs(CRS.from_epsg(32630))
+    header.scales = np.array([0.001, 0.001, 0.001])
+    header.offsets = np.array([min(x), min(y), 0.0])
+    cloud = laspy.LasData(header)
+    cloud.x, cloud.y, cloud.z = x, y, [112.0, 112.0, 112.0]
+    cloud.classification = np.array([2, 2, 2], dtype=np.uint8)
+    cloud.return_number = np.ones(3, dtype=np.uint8)
+    cloud.number_of_returns = np.ones(3, dtype=np.uint8)
+    point_cloud = tmp_path / "ground.las"
+    cloud.write(point_cloud)
+
+    vegetation = tmp_path / "vegetation.geojson"
+    vegetation.write_text(
+        '{"type":"FeatureCollection","name":"vegetation",'
+        '"crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},'
+        '"features":[{"type":"Feature","properties":{"point_cloud_point_id":10,'
+        '"classification":5,"z_coordinate":125.0},'
+        '"geometry":{"type":"Point","coordinates":[-1.075,53.96005]}}]}',
+        encoding="utf-8",
+    )
+    return corridor, vegetation, point_cloud
 
 
 def test_point_to_segment_projection_finds_interior_closest_point():
@@ -42,7 +79,6 @@ def test_span_work_plan_assigns_observations_and_writes_outputs(tmp_path):
     ):
         assert result[key].is_file()
 
-    import pandas as pd
     observations = pd.read_csv(result["observations_csv_path"])
     assert observations.loc[0, "span_id"].startswith("LINE-A-R01-S")
     assert observations.loc[0, "conductor_asset_id"].startswith(observations.loc[0, "span_id"])
