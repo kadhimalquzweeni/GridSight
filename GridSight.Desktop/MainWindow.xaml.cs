@@ -208,6 +208,11 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("Buffer distance must be a number greater than zero.");
 
         var isLidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
+        var baselinePath = AnalysisView.BaselinePointCloudPathBox.Text.Trim();
+        if (!double.TryParse(AnalysisView.ChangeCellSizeBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var changeCellSize) || !double.IsFinite(changeCellSize) || changeCellSize <= 0)
+            throw new InvalidOperationException("Change grid cell size must be a number greater than zero.");
+        if (!double.TryParse(AnalysisView.ChangeHeightThresholdBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var changeThreshold) || !double.IsFinite(changeThreshold) || changeThreshold < 0)
+            throw new InvalidOperationException("Height change threshold must be a non-negative number.");
         return new GridSightJobOptions
         {
             CorridorPath = corridor,
@@ -734,6 +739,7 @@ public partial class MainWindow : Window
     {
         if (AnalysisView.VegetationLabel is null || AnalysisView.InputPathBox is null) return;
         var lidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
+        AnalysisView.RepeatSurveyPanel.Visibility = lidar ? Visibility.Visible : Visibility.Collapsed;
         AnalysisView.VegetationLabel.Text = lidar ? "LiDAR point cloud (LAS / LAZ)" : "Vegetation dataset (GeoJSON)";
         if (lidar && AnalysisView.InputPathBox.Text.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)) AnalysisView.InputPathBox.Text = string.Empty;
         if (!lidar && (AnalysisView.InputPathBox.Text.EndsWith(".las", StringComparison.OrdinalIgnoreCase) || AnalysisView.InputPathBox.Text.EndsWith(".laz", StringComparison.OrdinalIgnoreCase))) AnalysisView.InputPathBox.Text = string.Empty;
