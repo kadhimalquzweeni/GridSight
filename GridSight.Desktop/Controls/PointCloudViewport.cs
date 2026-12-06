@@ -8,12 +8,21 @@ namespace GridSight.Desktop.Controls;
 
 public sealed class PointCloudViewport : FrameworkElement
 {
+    private const int InteractivePointBudget = 20_000;
     private readonly List<CloudPoint> _points = [];
+    private readonly Dictionary<Color, Brush> _brushCache = [];
+    private static readonly Brush BackgroundBrush = CreateFrozenBrush(Color.FromRgb(10, 17, 23));
+    private static readonly Brush LabelBrush = CreateFrozenBrush(Color.FromRgb(177, 195, 205));
+    private static readonly Pen GridPen = CreateFrozenPen(Color.FromRgb(27, 43, 53), 1);
+    private static readonly Pen AxisXPen = CreateFrozenPen(Color.FromRgb(214, 112, 100), 2);
+    private static readonly Pen AxisYPen = CreateFrozenPen(Color.FromRgb(84, 185, 135), 2);
+    private static readonly Pen AxisZPen = CreateFrozenPen(Color.FromRgb(100, 160, 220), 2);
     private double _centerX, _centerY, _centerZ, _extent = 1;
     private double _yaw = -0.65, _pitch = 0.55, _zoom = 1;
     private Vector _pan;
     private Point _lastMouse;
     private MouseButton? _dragButton;
+    private bool _isInteracting;
 
     public int PointCount => _points.Count;
     public event EventHandler? ViewChanged;
@@ -74,6 +83,7 @@ public sealed class PointCloudViewport : FrameworkElement
 
         _points.Clear();
         _points.AddRange(points);
+        _brushCache.Clear();
         if (_points.Count > 0)
         {
             _centerX = (minX + maxX) / 2;
@@ -103,6 +113,7 @@ public sealed class PointCloudViewport : FrameworkElement
         _pitch = 0.55;
         _zoom = 1;
         _pan = new Vector();
+        _isInteracting = false;
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -110,7 +121,7 @@ public sealed class PointCloudViewport : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(10, 17, 23)), null, new Rect(0, 0, ActualWidth, ActualHeight));
+        dc.DrawRectangle(BackgroundBrush, null, new Rect(0, 0, ActualWidth, ActualHeight));
         DrawGrid(dc);
         if (_points.Count == 0)
         {
@@ -123,8 +134,15 @@ public sealed class PointCloudViewport : FrameworkElement
         var fit = Math.Min(Math.Max(ActualWidth - 100, 50), Math.Max(ActualHeight - 100, 50)) / _extent * _zoom;
         var cx = ActualWidth / 2 + _pan.X;
         var cy = ActualHeight / 2 + _pan.Y;
-        foreach (var point in _points)
+        var stride = _isInteracting
+            ? Math.Max(1, (int)Math.Ceiling(_points.Count / (double)InteractivePointBudget))
+            : 1;
+        var renderedCount = 0;
+
+        // Render a deterministic subset while moving, then restore full detail on release.
+        for (var index = 0; index < _points.Count; index += stride)
         {
+            var point = _points[index];
             var x = point.X - _centerX;
             var y = point.Y - _centerY;
             var z = point.Z - _centerZ;
@@ -135,34 +153,59 @@ public sealed class PointCloudViewport : FrameworkElement
             var px = cx + rotatedX * fit;
             var py = cy - screenY * fit;
             if (px < -3 || px > ActualWidth + 3 || py < -3 || py > ActualHeight + 3) continue;
+
             var shade = Math.Clamp(0.72 + (depth / _extent) * 0.35, 0.45, 1.15);
-            var colour = Color.FromRgb((byte)Math.Clamp(point.Colour.R * shade, 0, 255),
-                (byte)Math.Clamp(point.Colour.G * shade, 0, 255),
-                (byte)Math.Clamp(point.Colour.B * shade, 0, 255));
-            dc.DrawEllipse(new SolidColorBrush(colour), null, new Point(px, py), 1.6, 1.6);
+            var shadeBucket = (int)Math.Clamp(Math.Round((shade - 0.45) / 0.70 * 15), 0, 15);
+            var quantisedShade = 0.45 + shadeBucket * (0.70 / 15);
+            var colour = Color.FromRgb(
+                (byte)Math.Clamp(point.Colour.R * quantisedShade, 0, 255),
+                (byte)Math.Clamp(point.Colour.G * quantisedShade, 0, 255),
+                (byte)Math.Clamp(point.Colour.B * quantisedShade, 0, 255));
+            dc.DrawEllipse(GetPointBrush(colour), null, new Point(px, py), 1.6, 1.6);
+            renderedCount++;
         }
 
-        DrawLabel(dc, $"{_points.Count:N0} points  •  drag: orbit  •  right-drag: pan  •  wheel: zoom", 14, 14);
+        var detailLabel = stride > 1
+            ? $"{renderedCount:N0} preview points while moving  •  {_points.Count:N0} full detail on release"
+            : $"{_points.Count:N0} points";
+        DrawLabel(dc, $"{detailLabel}  •  drag: orbit  •  right-drag: pan  •  wheel: zoom", 14, 14);
         DrawAxis(dc);
+    }
+
+    private Brush GetPointBrush(Color colour)
+    {
+        if (_brushCache.TryGetValue(colour, out var brush)) return brush;
+        brush = CreateFrozenBrush(colour);
+        _brushCache.Add(colour, brush);
+        return brush;
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(Color colour)
+    {
+        var brush = new SolidColorBrush(colour);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Pen CreateFrozenPen(Color colour, double thickness)
+    {
+        var pen = new Pen(CreateFrozenBrush(colour), thickness);
+        pen.Freeze();
+        return pen;
     }
 
     private void DrawGrid(DrawingContext dc)
     {
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(27, 43, 53)), 1);
-        pen.Freeze();
-        for (var x = 0d; x < ActualWidth; x += 70) dc.DrawLine(pen, new Point(x, 0), new Point(x, ActualHeight));
-        for (var y = 0d; y < ActualHeight; y += 70) dc.DrawLine(pen, new Point(0, y), new Point(ActualWidth, y));
+        for (var x = 0d; x < ActualWidth; x += 70) dc.DrawLine(GridPen, new Point(x, 0), new Point(x, ActualHeight));
+        for (var y = 0d; y < ActualHeight; y += 70) dc.DrawLine(GridPen, new Point(0, y), new Point(ActualWidth, y));
     }
 
     private void DrawAxis(DrawingContext dc)
     {
         var origin = new Point(48, ActualHeight - 48);
-        var penX = new Pen(new SolidColorBrush(Color.FromRgb(214, 112, 100)), 2);
-        var penY = new Pen(new SolidColorBrush(Color.FromRgb(84, 185, 135)), 2);
-        var penZ = new Pen(new SolidColorBrush(Color.FromRgb(100, 160, 220)), 2);
-        dc.DrawLine(penX, origin, new Point(origin.X + 28, origin.Y));
-        dc.DrawLine(penY, origin, new Point(origin.X, origin.Y - 28));
-        dc.DrawLine(penZ, origin, new Point(origin.X + 18, origin.Y - 18));
+        dc.DrawLine(AxisXPen, origin, new Point(origin.X + 28, origin.Y));
+        dc.DrawLine(AxisYPen, origin, new Point(origin.X, origin.Y - 28));
+        dc.DrawLine(AxisZPen, origin, new Point(origin.X + 18, origin.Y - 18));
         DrawLabel(dc, "X", origin.X + 30, origin.Y - 8);
         DrawLabel(dc, "Y", origin.X - 5, origin.Y - 43);
         DrawLabel(dc, "Z", origin.X + 20, origin.Y - 34);
@@ -171,7 +214,7 @@ public sealed class PointCloudViewport : FrameworkElement
     private static void DrawLabel(DrawingContext dc, string value, double x, double y)
     {
         var text = new FormattedText(value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), 11, new SolidColorBrush(Color.FromRgb(177, 195, 205)),
+            new Typeface("Segoe UI"), 11, LabelBrush,
             VisualTreeHelper.GetDpi(Application.Current.MainWindow ?? new Window()).PixelsPerDip);
         dc.DrawText(text, new Point(x, y));
     }
@@ -201,6 +244,7 @@ public sealed class PointCloudViewport : FrameworkElement
         {
             _pan += (Vector)delta;
         }
+        _isInteracting = true;
         InvalidateVisual();
     }
 
@@ -208,7 +252,17 @@ public sealed class PointCloudViewport : FrameworkElement
     {
         base.OnMouseUp(e);
         _dragButton = null;
+        _isInteracting = false;
         ReleaseMouseCapture();
+        InvalidateVisual();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _dragButton = null;
+        _isInteracting = false;
+        InvalidateVisual();
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
