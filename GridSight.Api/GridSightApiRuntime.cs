@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GridSight.Api.Contracts;
 using GridSight.Core;
 using GridSight.Api.Storage;
@@ -15,6 +16,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     private string? _repositoryRoot;
     private string? _configurationPath;
     private GridSightDatasetCatalog? _datasets;
+    private readonly SemaphoreSlim _previewGate = new(1, 1);
 
     public GridSightJobQueue Queue => _queue ?? throw new InvalidOperationException("GridSight API runtime has not started.");
     public IAnalysisRunRepository Repository => _repository ?? throw new InvalidOperationException("GridSight API runtime has not started.");
@@ -55,6 +57,71 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         _queue = new GridSightJobQueue(ExecuteAnalysisAsync, maxConcurrentJobs: 1,
             maxQueuedJobs: 100, persistence: _jobRepository, externalStopToken: _workerLease.LostToken);
         await _queue.InitializeAsync(cancellationToken);
+    }
+
+    public async Task<string> CreatePointCloudPreviewAsync(Guid datasetId, int maximumPoints, CancellationToken cancellationToken)
+    {
+        if (maximumPoints is < 1_000 or > 250_000)
+            throw new ArgumentOutOfRangeException(nameof(maximumPoints), "Preview point limit must be between 1,000 and 250,000.");
+
+        var dataset = await Datasets.GetAsync(datasetId, cancellationToken)
+            ?? throw new FileNotFoundException("The registered point-cloud dataset was not found.");
+        if (!dataset.DatasetType.Equals("PointCloud", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("A 3D preview can only be generated for a registered PointCloud dataset.");
+
+        var sourcePath = Datasets.GetFilePath(dataset);
+        var previewDirectory = Path.Combine(OutputRoot, "dataset-previews");
+        Directory.CreateDirectory(previewDirectory);
+        var previewPath = Path.Combine(previewDirectory, dataset.Id.ToString("N") + ".ply");
+
+        await _previewGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (File.Exists(previewPath)) return previewPath;
+
+            var python = OperatingSystem.IsWindows()
+                ? Path.Combine(_repositoryRoot!, ".venv", "Scripts", "python.exe")
+                : Path.Combine(_repositoryRoot!, ".venv", "bin", "python");
+            if (!File.Exists(python)) python = _configuration!.Job.PythonExecutable;
+
+            const string previewCommand =
+                "from gridsight_pipeline.point_cloud_tools import create_desktop_preview; import sys; " +
+                "create_desktop_preview(sys.argv[1], sys.argv[2], int(sys.argv[3]))";
+            var start = new ProcessStartInfo(python)
+            {
+                WorkingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!),
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add(previewCommand);
+            start.ArgumentList.Add(sourcePath);
+            start.ArgumentList.Add(previewPath);
+            start.ArgumentList.Add(maximumPoints.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            using var process = new Process { StartInfo = start };
+            if (!process.Start()) throw new InvalidOperationException("Could not start the Python point-cloud preview process.");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            if (process.ExitCode != 0 || !File.Exists(previewPath))
+            {
+                try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
+                var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                throw new InvalidOperationException("Python could not create the point-cloud preview. " + detail.Trim());
+            }
+            return previewPath;
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
+            throw;
+        }
+        finally { _previewGate.Release(); }
     }
 
     public async Task<Guid> SubmitAsync(SubmitAnalysisRequest request, CancellationToken cancellationToken)
