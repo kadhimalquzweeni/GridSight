@@ -164,8 +164,8 @@ public static class DatasetApiEndpoints
                     return new
                     {
                         datasetId = item.Id, item.Name, item.DatasetType, item.Version,
-                        comparable = true, overlapArea = intersection,
-                        overlapPercentOfSmallerExtent = smallerArea > 0 ? intersection / smallerArea * 100 : 0,
+                        comparable = true, overlapArea = (double?)intersection,
+                        overlapPercentOfSmallerExtent = smallerArea > 0 ? (double?)(intersection / smallerArea * 100) : 0,
                         reason = intersection > 0 ? "Bounding extents intersect." : "Bounding extents do not intersect."
                     };
                 })
