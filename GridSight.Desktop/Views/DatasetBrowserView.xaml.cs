@@ -26,6 +26,7 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
     private bool _isRefreshing;
 
     public event EventHandler<string>? StatusChanged;
+    public event Action<string>? PointCloudPreviewReady;
 
     public DatasetBrowserView()
     {
@@ -372,6 +373,110 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
         }
     }
 
+    private async void OpenPointCloudPreview_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (_client is null) { CatalogueStatusText.Text = "Connect to the GridSight API first."; return; }
+        if (SelectedOfType("PointCloud") is not { } dataset)
+        {
+            CatalogueStatusText.Text = "Select a PointCloud dataset first.";
+            return;
+        }
+
+        var previewDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GridSight", "DatasetPreviews", dataset.Id.ToString("N"));
+        var previewPath = Path.Combine(previewDirectory, "point_cloud_preview.ply");
+        try
+        {
+            CatalogueStatusText.Text = $"Generating a sampled 3D preview for {dataset.Name}…";
+            await _client.DownloadPointCloudPreviewAsync(dataset.Id, previewPath, 100_000);
+            PointCloudPreviewReady?.Invoke(previewPath);
+            CatalogueStatusText.Text = $"{dataset.Name}: 3D preview loaded. The source survey remains unchanged.";
+            StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+        }
+        catch (Exception exception)
+        {
+            CatalogueStatusText.Text = "Could not create the 3D preview: " + exception.Message;
+            StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+        }
+    }
+
+    private async void ComparePreviousSurvey_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (_client is null) { CatalogueStatusText.Text = "Connect to the GridSight API first."; return; }
+        if (_corridor is null) { CatalogueStatusText.Text = "Assign a Corridor dataset before comparing surveys."; return; }
+        if (SelectedOfType("PointCloud") is not { } current)
+        {
+            CatalogueStatusText.Text = "Select the current PointCloud survey in the catalogue first.";
+            return;
+        }
+
+        var baseline = _allDatasets
+            .Where(item => item.DatasetType.Equals("PointCloud", StringComparison.OrdinalIgnoreCase)
+                && item.Name.Equals(current.Name, StringComparison.OrdinalIgnoreCase)
+                && item.Id != current.Id && item.SurveyDate.HasValue
+                && current.SurveyDate.HasValue && item.SurveyDate.Value < current.SurveyDate.Value)
+            .OrderByDescending(item => item.SurveyDate)
+            .FirstOrDefault();
+        if (baseline is null || current.SurveyDate is null)
+        {
+            CatalogueStatusText.Text = "No earlier survey with a recorded survey date was found for this dataset name.";
+            return;
+        }
+
+        var before = baseline.SpatialMetadata;
+        var after = current.SpatialMetadata;
+        if (before is null || after is null
+            || before.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
+            || !before.CoordinateReferenceSystem.Equals(after.CoordinateReferenceSystem, StringComparison.Ordinal)
+            || !before.HorizontalUnits.Equals(after.HorizontalUnits, StringComparison.Ordinal)
+            || before.HorizontalUnits is "Unknown" or "Unspecified LAS source units")
+        {
+            CatalogueStatusText.Text = "Surveys cannot be compared: matching declared horizontal CRS and units are required.";
+            return;
+        }
+
+        var verticalKnown = !before.VerticalUnits.Contains("Not determined", StringComparison.OrdinalIgnoreCase)
+            && !after.VerticalUnits.Contains("Not determined", StringComparison.OrdinalIgnoreCase)
+            && !before.VerticalUnits.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+            && !after.VerticalUnits.Equals("Unknown", StringComparison.OrdinalIgnoreCase);
+        if (verticalKnown && !before.VerticalUnits.Equals(after.VerticalUnits, StringComparison.Ordinal))
+        {
+            CatalogueStatusText.Text = "Surveys declare different vertical units; comparison is blocked.";
+            return;
+        }
+        if (!verticalKnown && ConfirmVerticalReferenceCheck.IsChecked != true)
+        {
+            CatalogueStatusText.Text = "Confirm the surveys use the same vertical units and datum before submitting the comparison.";
+            return;
+        }
+
+        try
+        {
+            var request = new DatasetAnalysisRequest
+            {
+                CorridorDatasetId = _corridor.Id,
+                PointCloudDatasetId = current.Id,
+                BaselinePointCloudDatasetId = baseline.Id,
+                BaselineSurveyDate = baseline.SurveyDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                SurveyDate = current.SurveyDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                BufferMeters = 25,
+                ConfirmVerticalReferenceCompatibility = ConfirmVerticalReferenceCheck.IsChecked == true
+            };
+            var job = await _client.SubmitAnalysisAsync(request);
+            _lastJobId = job.JobId != Guid.Empty ? job.JobId : job.Id;
+            CurrentJobText.Text = $"Survey comparison {_lastJobId}: {job.State}";
+            RefreshJobButton.IsEnabled = _lastJobId.HasValue;
+            CatalogueStatusText.Text = $"Comparing {baseline.SurveyDate:yyyy-MM-dd} with {current.SurveyDate:yyyy-MM-dd}. Change results are grid-cell observations, not individual-tree tracking.";
+            StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+        }
+        catch (Exception exception)
+        {
+            CatalogueStatusText.Text = "Could not submit survey comparison: " + exception.Message;
+            StatusChanged?.Invoke(this, CatalogueStatusText.Text);
+        }
+    }
+
     private async void RefreshJob_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         if (_client is null || _lastJobId is not { } id) return;
@@ -383,6 +488,24 @@ public partial class DatasetBrowserView : System.Windows.Controls.UserControl
                 && job.RunId is { } runId && !_mapRunLayerIds.Contains(runId))
             {
                 var artifacts = await _client.GetArtifactsAsync(runId);
+                var changeModel = artifacts.FirstOrDefault(item =>
+                    item.FileName.Equals("vegetation_change_model.json", StringComparison.OrdinalIgnoreCase));
+                if (changeModel is not null && changeModel.SizeBytes <= 64L * 1024 * 1024)
+                {
+                    var currentDatasetId = _pointCloud?.Id ?? _selected?.Id;
+                    if (currentDatasetId.HasValue)
+                    {
+                        var previewDirectory = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "GridSight", "DatasetPreviews", currentDatasetId.Value.ToString("N"));
+                        Directory.CreateDirectory(previewDirectory);
+                        var modelPath = Path.Combine(previewDirectory, "vegetation_change_model.json");
+                        await _client.DownloadArtifactAsync(runId, changeModel.FileName, modelPath);
+                        var previewPath = Path.Combine(previewDirectory, "point_cloud_preview.ply");
+                        if (File.Exists(previewPath)) PointCloudPreviewReady?.Invoke(previewPath);
+                        CatalogueStatusText.Text = "Repeat-survey change model loaded into the 3D viewer.";
+                    }
+                }
                 var lidarArtifact = artifacts.FirstOrDefault(item =>
                     item.FileName.Equals("nearby_lidar_vegetation.geojson", StringComparison.OrdinalIgnoreCase));
                 if (lidarArtifact is not null && lidarArtifact.SizeBytes <= 128L * 1024 * 1024)
