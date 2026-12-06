@@ -295,6 +295,8 @@ For GeoJSON, GridSight walks coordinate arrays across all feature geometries and
 
 For LAS/LAZ, GridSight reads the header's coordinate bounds and inspects projection VLRs. It recognises WKT CRS records and GeoTIFF key directories, resolving EPSG geographic/projected codes when present. Missing CRS declarations remain explicitly unknown. Horizontal coordinates retain their source units, and vertical units are not guessed from Z values.
 
+Existing catalogue entries created before this milestone are backfilled from their stored source files when the API starts. Missing or invalid source files do not prevent the rest of the catalogue from loading; those entries remain without a spatial extent until the source is restored.
+
 Dataset API responses expose this spatial metadata. New endpoints provide:
 - Filtered dataset browsing by type and name.
 - A bounding-polygon preview with its CRS and units.
