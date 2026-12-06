@@ -41,6 +41,23 @@ public sealed class SqliteAnalysisRunRepository(string databasePath) : IAnalysis
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<int> MarkInterruptedRunsAsync(DateTimeOffset recoveredAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE analysis_runs
+            SET status='Failed', completed_at_utc=$recovered,
+                standard_error=CASE WHEN standard_error='' THEN
+                    'The application stopped before this analysis completed.'
+                    ELSE standard_error || char(10) || 'The application stopped before this analysis completed.' END
+            WHERE status='Running';
+            """;
+        command.Parameters.AddWithValue("$recovered", recoveredAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task CreateRunAsync(AnalysisRun run, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(run);
