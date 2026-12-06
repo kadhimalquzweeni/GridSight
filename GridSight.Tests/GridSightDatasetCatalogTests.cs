@@ -23,6 +23,12 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal("Vegetation", uploaded.DatasetType);
             Assert.Equal(1, uploaded.Version);
             Assert.Equal(1, uploaded.FeatureCount);
+            Assert.NotNull(uploaded.SpatialMetadata);
+            Assert.Equal("degrees", uploaded.SpatialMetadata!.HorizontalUnits);
+            Assert.Equal(-1.2, uploaded.SpatialMetadata.MinX, 6);
+            Assert.Equal(54.1, uploaded.SpatialMetadata.MinY, 6);
+            Assert.Equal(-1.2, uploaded.SpatialMetadata.MaxX, 6);
+            Assert.Equal(54.1, uploaded.SpatialMetadata.MaxY, 6);
             Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploaded.Sha256);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
@@ -77,6 +83,10 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal("PointCloud", uploaded.DatasetType);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
             Assert.Equal((ulong)1, uploaded.PointCount);
+            Assert.NotNull(uploaded.SpatialMetadata);
+            Assert.Equal("LAS source coordinate units", uploaded.SpatialMetadata!.HorizontalUnits);
+            Assert.Equal(0, uploaded.SpatialMetadata.MinX);
+            Assert.Equal(0, uploaded.SpatialMetadata.MinY);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
         }
         finally { TryDelete(root); }
