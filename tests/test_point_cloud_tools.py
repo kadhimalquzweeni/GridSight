@@ -64,3 +64,32 @@ def test_pdal_summary_exports_pipeline_statistics(tmp_path):
     assert result["points_processed"] == 5
     assert saved["points_processed"] == 5
     assert saved["dimensions"] == ["X", "Y", "Z", "Classification"]
+
+
+
+def test_desktop_preview_exports_native_binary_ply_without_open3d(tmp_path):
+    from gridsight_pipeline.point_cloud_tools import create_desktop_preview
+
+    source = tmp_path / "sample.las"
+    output = tmp_path / "desktop_preview.ply"
+    create_sample_las(source)
+
+    preview_path, metrics = create_desktop_preview(
+        source, output, max_points=3, chunk_size=2
+    )
+
+    raw = output.read_bytes()
+    header, payload = raw.split(b"end_header\\n", maxsplit=1)
+    assert preview_path == output
+    assert b"format binary_little_endian 1.0" in header
+    assert b"property double x" in header
+    assert b"property uchar classification" in header
+    assert metrics == {"source_points": 5, "preview_points": 3, "sampling_stride": 2}
+    assert len(payload) == 3 * 27
+    vertices = np.frombuffer(payload, dtype=[
+        ("x", "<f8"), ("y", "<f8"), ("z", "<f8"),
+        ("red", "u1"), ("green", "u1"), ("blue", "u1"),
+        ("classification", "u1"),
+    ])
+    assert vertices["classification"].tolist() == [2, 4, 1]
+    assert vertices["red"].tolist() == [125, 235, 140]
