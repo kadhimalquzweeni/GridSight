@@ -383,6 +383,19 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, IAna
             reader.IsDBNull(9) ? null : reader.GetInt32(9), reader.GetString(10), reader.GetString(11));
     }
 
+    public async Task<AnalysisRun?> GetRunByOutputDirectoryAsync(string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, started_at_utc, completed_at_utc, status, input_type, corridor_path, input_path, output_directory, buffer_meters, exit_code, standard_output, standard_error FROM analysis_runs WHERE output_directory=@output ORDER BY started_at_utc DESC LIMIT 1;";
+        command.Parameters.AddWithValue("output", outputDirectory);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return null;
+        return new AnalysisRun(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1),
+            reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2), reader.GetString(3), reader.GetString(4),
+            reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetDouble(8),
+            reader.IsDBNull(9) ? null : reader.GetInt32(9), reader.GetString(10), reader.GetString(11));
+    }
     public async Task<IReadOnlyList<AnalysisArtifact>> GetArtifactsAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         var artifacts = new List<AnalysisArtifact>();
