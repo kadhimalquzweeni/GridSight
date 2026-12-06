@@ -3,11 +3,12 @@ import json
 import laspy
 import numpy as np
 import pytest
+from pyproj import CRS
 
 
 def create_sample_las(path):
     header = laspy.LasHeader(point_format=3, version="1.2")
-    header.add_crs("EPSG:32630")
+    header.add_crs(CRS.from_epsg(32630))
     header.scales = np.array([0.001, 0.001, 0.001])
     header.offsets = np.array([500000.0, 5970000.0, 0.0])
     cloud = laspy.LasData(header)
