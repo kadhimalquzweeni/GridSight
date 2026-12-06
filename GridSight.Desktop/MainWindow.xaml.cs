@@ -272,12 +272,18 @@ public partial class MainWindow : Window
             var exitCode = -1;
             try
             {
-                var result = await runner.RunAsync(options, _runCancellation.Token);
+                var pipelineProgress = new Progress<PipelineProgress>(update =>
+                {
+                    if (!string.IsNullOrWhiteSpace(update.Message))
+                        AppendConsole(update.IsError ? $"[Python] {update.Message}" : update.Message);
+                    AnalysisView.RunProgressBar.IsIndeterminate = false;
+                    AnalysisView.RunProgressBar.Value = update.Percent;
+                    AnalysisView.RunStatusText.Text = update.Stage;
+                });
+                var result = await runner.RunAsync(options, pipelineProgress, _runCancellation.Token);
                 standardOutput = result.StandardOutput;
                 standardError = result.StandardError;
                 exitCode = result.ExitCode;
-                if (!string.IsNullOrWhiteSpace(standardOutput)) AppendConsole(standardOutput);
-                if (!string.IsNullOrWhiteSpace(standardError)) AppendConsole(standardError);
                 var artifacts = DiscoverArtifacts(options, inputType, runId, outputDirectory);
                 if (exitCode == 0 && repository is ISpatialAnalysisRepository spatialRepository)
                 {
@@ -353,7 +359,8 @@ public partial class MainWindow : Window
         AnalysisView.RunButton.IsEnabled = !running;
         AnalysisView.CancelButton.IsEnabled = running;
         AnalysisView.RunProgressBar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        AnalysisView.RunProgressBar.IsIndeterminate = running;
+        AnalysisView.RunProgressBar.IsIndeterminate = false;
+        AnalysisView.RunProgressBar.Value = running ? 5 : 0;
         AnalysisView.RunStatusText.Text = running ? "Processing corridor data…" : AnalysisView.RunStatusText.Text;
     }
 
