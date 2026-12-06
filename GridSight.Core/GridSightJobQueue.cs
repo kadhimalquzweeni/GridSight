@@ -90,7 +90,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     {
         if (_persistence is null) return;
         await _persistence.MarkInterruptedJobsAsync(DateTimeOffset.UtcNow, cancellationToken);
-        var persistedJobs = await _persistence.GetJobsAsync(cancellationToken: cancellationToken);
+        var persistedJobs = await _persistence.GetJobsAsync(limit: 5000, cancellationToken: cancellationToken);
         foreach (var persisted in persistedJobs.OrderBy(job => job.SubmittedAtUtc))
         {
             if (!Enum.TryParse<GridSightJobState>(persisted.State, true, out var state)) continue;
