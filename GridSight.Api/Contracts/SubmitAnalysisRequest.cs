@@ -19,6 +19,7 @@ public sealed record SubmitAnalysisRequest
     public string? SurveyDate { get; init; }
     public double ChangeCellSizeMetres { get; init; } = 2;
     public double ChangeHeightThresholdSourceUnits { get; init; } = 0.5;
+    public bool ConfirmVerticalReferenceCompatibility { get; init; }
 }
 
 public sealed record GeoJsonQueryRequest
