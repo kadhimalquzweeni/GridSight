@@ -302,6 +302,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             network_summary = Path(args.output) / "network_clearance_summary.csv"
             if network_summary.is_file():
                 summary_paths.append(network_summary)
+            span_observations = Path(args.output) / "span_clearance_observations.csv"
+            if span_observations.is_file():
+                summary_paths.append(span_observations)
+            span_summary = Path(args.output) / "span_risk_summary.csv"
+            if span_summary.is_file():
+                summary_paths.append(span_summary)
+            work_plan_csv = Path(args.output) / "vegetation_work_plan.csv"
+            if work_plan_csv.is_file():
+                summary_paths.append(work_plan_csv)
         if args.baseline_point_cloud:
             change_summary = Path(args.output) / "vegetation_growth.csv"
             if change_summary.is_file():
