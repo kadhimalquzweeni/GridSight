@@ -14,7 +14,7 @@ public sealed class GridSightDatasetCatalogTests
         var root = CreateRoot();
         try
         {
-            var geoJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-1.2,54.1]},"properties":{"id":"tree-1"}}]}""";
+            var geoJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"MultiPoint","coordinates":[[-1.2,54.1,10],[-1.1,54.3,15]]},"properties":{"id":"tree-1"}}]}""";
             var bytes = Encoding.UTF8.GetBytes(geoJson);
             var catalog = new GridSightDatasetCatalog(root);
             var uploaded = await catalog.UploadAsync(new MemoryStream(bytes), "Vegetation",
@@ -27,8 +27,10 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal("degrees", uploaded.SpatialMetadata!.HorizontalUnits);
             Assert.Equal(-1.2, uploaded.SpatialMetadata.MinX, 6);
             Assert.Equal(54.1, uploaded.SpatialMetadata.MinY, 6);
-            Assert.Equal(-1.2, uploaded.SpatialMetadata.MaxX, 6);
-            Assert.Equal(54.1, uploaded.SpatialMetadata.MaxY, 6);
+            Assert.Equal(-1.1, uploaded.SpatialMetadata.MaxX, 6);
+            Assert.Equal(54.3, uploaded.SpatialMetadata.MaxY, 6);
+            Assert.Equal(10, uploaded.SpatialMetadata.MinZ);
+            Assert.Equal(15, uploaded.SpatialMetadata.MaxZ);
             Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploaded.Sha256);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
