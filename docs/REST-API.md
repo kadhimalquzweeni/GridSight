@@ -87,7 +87,7 @@ $job
 
 For vector analysis, supply `vegetationPath` instead of `pointCloudPath`. Do not supply both. Repeat-survey options are `baselinePointCloudPath`, `baselineSurveyDate`, `surveyDate`, `changeCellSizeMetres` and `changeHeightThresholdSourceUnits`.
 
-Poll progress:
+Poll progress. Once execution has started, the job detail response also includes the associated `runId`, which can be used with the run and artifact endpoints:
 
 ```powershell
 Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/jobs/$($job.jobId)" -Headers $headers
