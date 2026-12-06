@@ -379,6 +379,7 @@ public partial class MainWindow : Window
     private void LoadMapPreview(string outputDirectory)
     {
         _latestOutputDirectory = outputDirectory;
+        PointCloudView.LoadPreview(Path.Combine(outputDirectory, "point_cloud_preview.ply"));
         var mapPath = Path.Combine(outputDirectory, "corridor_map.png");
         if (!File.Exists(mapPath))
         {
@@ -444,6 +445,7 @@ public partial class MainWindow : Window
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
+        PointCloudView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / OVERVIEW", "Corridor overview", "Monitor analysis activity and inspect generated geospatial outputs.");
         _ = RefreshDashboardAsync();
     }
@@ -455,11 +457,32 @@ public partial class MainWindow : Window
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
+        PointCloudView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / MAP", "Interactive spatial viewer", "Explore corridor geometry and vegetation observations, then inspect individual feature attributes.");
         var configuredOutputDirectory = Path.IsPathRooted(_configuration!.Job.OutputDirectory)
             ? _configuration.Job.OutputDirectory
             : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), _configuration.Job.OutputDirectory));
         LoadInteractiveMap(_latestOutputDirectory ?? configuredOutputDirectory);
+    }
+
+    private void PointCloudNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardView.Visibility = Visibility.Collapsed;
+        MapView.Visibility = Visibility.Collapsed;
+        AnalysisView.Visibility = Visibility.Collapsed;
+        HistoryView.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
+        PointCloudView.Visibility = Visibility.Visible;
+        SetPageHeader("WORKSPACE / LIDAR", "3D point-cloud viewer", "Inspect the sampled LAS/LAZ point cloud with classification colours and interactive 3D navigation.");
+        var outputDirectory = _latestOutputDirectory;
+        if (string.IsNullOrWhiteSpace(outputDirectory))
+        {
+            var configuredOutput = _configuration!.Job.OutputDirectory;
+            outputDirectory = Path.IsPathRooted(configuredOutput)
+                ? configuredOutput
+                : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), configuredOutput));
+        }
+        PointCloudView.LoadPreview(Path.Combine(outputDirectory, "point_cloud_preview.ply"));
     }
 
     private void AnalysisNavButton_Click(object sender, RoutedEventArgs e)
@@ -469,6 +492,7 @@ public partial class MainWindow : Window
         AnalysisView.Visibility = Visibility.Visible;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
+        PointCloudView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / ANALYSIS", "New corridor analysis", "Configure a vector or LiDAR workflow using the existing Python engine.");
     }
 
@@ -479,6 +503,7 @@ public partial class MainWindow : Window
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Visible;
         TerminalView.Visibility = Visibility.Collapsed;
+        PointCloudView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / RECORDS", "Analysis history", "Review previous processing runs and their execution status.");
         _ = RefreshHistoryAsync();
     }
@@ -490,6 +515,7 @@ public partial class MainWindow : Window
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Visible;
+        PointCloudView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / TOOLS", "PowerShell terminal", "Run local development, Docker, Python and .NET commands without leaving GridSight.");
         await StartTerminalAsync();
         TerminalView.TerminalCommandBox.Focus();
