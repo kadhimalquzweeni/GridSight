@@ -41,6 +41,8 @@ public partial class MainWindow : Window
         AnalysisView.InputTypeCombo.SelectionChanged += InputTypeCombo_SelectionChanged;
         AnalysisView.RunButton.Click += RunAnalysis_Click;
         AnalysisView.CancelButton.Click += CancelRun_Click;
+        AnalysisView.RetryJobButton.Click += RetryJob_Click;
+        AnalysisView.JobsGrid.SelectionChanged += JobsGrid_SelectionChanged;
         TerminalView.StartTerminalButton.Click += StartTerminal_Click;
         TerminalView.CopyTerminalOutputButton.Click += CopyTerminalOutput_Click;
         TerminalView.ClearTerminalOutputButton.Click += ClearTerminalOutput_Click;
