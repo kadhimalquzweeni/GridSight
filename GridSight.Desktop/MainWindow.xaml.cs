@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private bool _terminalCommandRunning;
     private string? _terminalCompletionSignalPath;
     private string? _latestOutputDirectory;
+    private Mutex? _instanceMutex;
+    private bool _ownsInstanceMutex;
 
     public MainWindow()
     {
@@ -56,6 +58,9 @@ public partial class MainWindow : Window
     {
         try
         {
+            _instanceMutex = new Mutex(initiallyOwned: true, name: @"Local\GridSight.Desktop.SingleInstance", createdNew: out _ownsInstanceMutex);
+            if (!_ownsInstanceMutex)
+                throw new InvalidOperationException("Another GridSight Desktop instance is already open. Close it before starting another instance so the persistent job queue has a single active worker.");
             _repositoryRoot = FindRepositoryRoot();
             _configurationPath = Path.Combine(_repositoryRoot, "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
@@ -202,6 +207,8 @@ public partial class MainWindow : Window
         catch
         {
             if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
+        if (_ownsInstanceMutex) _instanceMutex?.ReleaseMutex();
+        _instanceMutex?.Dispose();
             _repository = null;
             throw;
         }
