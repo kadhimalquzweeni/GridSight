@@ -370,7 +370,7 @@ public sealed class GridSightDatasetCatalog
             var recordLength = BinaryPrimitives.ReadUInt16LittleEndian(recordHeader.AsSpan(20, 2));
             if (stream.Position + recordLength > pointDataOffset || stream.Position + recordLength > fileLength) break;
             if (userId.Equals("LASF_Projection", StringComparison.OrdinalIgnoreCase)
-                && recordId is 2111 or 2112 && recordLength > 0)
+                && recordId is 2111 or 2112 or 34735 && recordLength > 0)
             {
                 var payload = new byte[recordLength];
                 stream.ReadExactly(payload);
