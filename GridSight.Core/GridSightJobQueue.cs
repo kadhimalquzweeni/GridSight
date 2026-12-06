@@ -226,6 +226,7 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             {
                 lock (_sync)
                 {
+                    if (_shutdown.IsCancellationRequested) break;
                     if (entry.State == GridSightJobState.Cancelled)
                     {
                         entry.Cancellation.Dispose();
