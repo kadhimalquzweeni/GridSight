@@ -101,7 +101,7 @@
                                 <Grid Grid.Row="2" Margin="0,7,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="LAYERS" VerticalAlignment="Center" FontSize="9" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
-                                    <ListBox x:Name="LoadedMapLayersList" Grid.Column="1" Height="48" Background="#101B23" BorderBrush="{StaticResource BorderBrush}" Foreground="{StaticResource TextBrush}" FontSize="10"/>
+                                    <ListBox x:Name="LoadedMapLayersList" Grid.Column="1" Height="48" DisplayMemberPath="DisplayName" Background="#101B23" BorderBrush="{StaticResource BorderBrush}" Foreground="{StaticResource TextBrush}" FontSize="10" MouseDoubleClick="ToggleMapLayerVisibility"/>
                                     <TextBlock x:Name="FeatureMapSelectionText" Grid.Column="2" Text="Add a GeoJSON dataset to inspect its actual features. Select a feature to view its attributes." TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="10" Foreground="{StaticResource MutedBrush}"/>
                                 </Grid>
                             </Grid>
