@@ -466,15 +466,14 @@ public partial class MainWindow : Window
         _terminalCompletionSignalPath = Path.Combine(
             Path.GetTempPath(), $"gridsight-terminal-{Guid.NewGuid():N}.signal");
         var escapedSignalPath = _terminalCompletionSignalPath.Replace("'", "''");
-        var startupScript = $"""
-            $global:GridSightCompletionSignalPath = '{escapedSignalPath}'
-            function global:prompt {{
-                if ([System.IO.File]::Exists($global:GridSightCompletionSignalPath)) {{
-                    [System.IO.File]::WriteAllText($global:GridSightCompletionSignalPath, 'complete')
-                }}
-                "PS $($executionContext.SessionState.Path.CurrentLocation)> "
-            }}
-            """;
+        var startupScript =
+            "$global:GridSightCompletionSignalPath = '" + escapedSignalPath + "'" + Environment.NewLine +
+            "function global:prompt {" + Environment.NewLine +
+            "    if ([System.IO.File]::Exists($global:GridSightCompletionSignalPath)) {" + Environment.NewLine +
+            "        [System.IO.File]::WriteAllText($global:GridSightCompletionSignalPath, 'complete')" + Environment.NewLine +
+            "    }" + Environment.NewLine +
+            '    "PS $($executionContext.SessionState.Path.CurrentLocation)> "' + Environment.NewLine +
+            "}";
         var encodedStartupScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(startupScript));
 
         var startInfo = new ProcessStartInfo
