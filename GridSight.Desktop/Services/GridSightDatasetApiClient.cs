@@ -24,7 +24,7 @@ public sealed class GridSightDatasetApiClient : IDisposable
             throw new ArgumentException("The API key must contain at least 32 characters.", nameof(apiKey));
         _http = new HttpClient { BaseAddress = new Uri(uri.AbsoluteUri.TrimEnd('/') + "/") };
         _http.DefaultRequestHeaders.Add("X-GridSight-Api-Key", apiKey);
-        _http.Timeout = TimeSpan.FromMinutes(2);
+        _http.Timeout = TimeSpan.FromMinutes(15);
     }
 
     public async Task<IReadOnlyList<DatasetDto>> GetDatasetsAsync(string? type, string? name, CancellationToken token = default)
