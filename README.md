@@ -315,6 +315,12 @@ The browser provides survey version history and coverage overlap results. Users 
 
 The API must own the shared worker lease for API-backed submission. Start GridSight.Api first, then open GridSight.Desktop. The desktop detects the API-owned worker and remains available for browsing and submission without starting a competing worker. The API address and key are configurable in the browser; the key may be prefilled from GRIDSIGHT_API_KEY and is not written to repository configuration. See [Desktop dataset browser setup](docs/DESKTOP-DATASET-BROWSER.md).
 
+## Milestone 27: Desktop geospatial map layers
+
+The dataset browser now has a GeoJSON feature-map tab alongside native-coordinate coverage extents. Corridor and vegetation GeoJSON datasets in OGC:CRS84 can be downloaded through the authenticated API and overlaid as separate, toggleable map layers. Users can pan/zoom, fit layers, clear the map and click individual point, line or polygon features to inspect their attributes. Each layer is capped at 20,000 displayable features to bound desktop rendering cost; source files remain unchanged.
+
+CRS handling is explicit: projected LAS/LAZ and legacy/unknown CRS GeoJSON are not fed into the WGS84 renderer. Point-cloud datasets retain their native-coordinate coverage extents and header elevation metadata. Classified point-cloud rendering remains in the existing native 3D viewer for analysis-generated PLY previews; direct sampling of uploaded LAS/LAZ into this map is not part of this milestone. See [Desktop geospatial map layers](docs/DESKTOP-GEOSPATIAL-MAP-LAYERS.md).
+
 ## Project layout
 
 ```text
@@ -402,6 +408,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 19. Streamed GeoJSON/LAS/LAZ ingestion, file integrity checks, persistent dataset catalogue, survey versioning and reusable dataset IDs.
 20. Dataset spatial intelligence: coverage extents, CRS metadata, extent previews, version history and overlap screening.
 21. WPF dataset browser with API-backed survey inspection, coverage overlays and dataset-ID analysis submission.
+22. Interactive GeoJSON feature layers with feature inspection, layer toggles and explicit CRS handling.
 
 ## Milestone 13: Windows desktop GIS workspace
 
