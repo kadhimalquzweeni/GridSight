@@ -32,7 +32,7 @@ await using var queue = new GridSightJobQueue(
     maxQueuedJobs: 50);
 ```
 
-The host should subscribe to `JobChanged` and marshal presentation updates onto its UI dispatcher. Do not update WPF controls directly from a worker thread. The executor must observe its cancellation token, terminate child processes when cancelled, and persist a terminal analysis status before returning.
+The WPF desktop application now uses this scheduler for new analysis submissions. The analysis workspace shows queued/running/completed/failed/cancelled jobs, live stage/progress updates and a selected-job cancellation action. The executor streams Python stdout/stderr into the processing console, terminates the Python process tree when cancelled, and persists terminal analysis status and generated artifacts. UI updates are marshalled through the WPF dispatcher. Retry is available through the Core scheduler API; a dedicated retry control in the desktop interface remains a small follow-up.
 
 ## Current boundary
 
