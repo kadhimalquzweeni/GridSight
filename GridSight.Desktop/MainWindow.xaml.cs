@@ -371,7 +371,9 @@ public partial class MainWindow : Window
             ? lidarObservations
             : File.Exists(vectorObservations) ? vectorObservations : null;
 
-        var workPlanPath = Path.Combine(outputDirectory, "vegetation_work_plan.geojson");\n        MapView.LoadMap(corridorPreviewPath, observationsPath,\n            File.Exists(workPlanPath) ? workPlanPath : null);
+        var workPlanPath = Path.Combine(outputDirectory, "vegetation_work_plan.geojson");
+        MapView.LoadMap(corridorPreviewPath, observationsPath,
+            File.Exists(workPlanPath) ? workPlanPath : null);
     }
 
     private async Task RefreshHistoryAsync()
