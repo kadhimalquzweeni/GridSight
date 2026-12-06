@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private void WireViewEvents()
     {
         DashboardView.RefreshDashboardButton.Click += RefreshDashboard_Click;
+        DashboardView.OpenInteractiveMapButton.Click += MapNavButton_Click;
         DashboardView.ViewHistoryButton.Click += HistoryNavButton_Click;
         AnalysisView.BrowseCorridorButton.Click += BrowseCorridor_Click;
         AnalysisView.BrowseInputButton.Click += BrowseInput_Click;
@@ -325,8 +326,8 @@ public partial class MainWindow : Window
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
         var names = inputType == "LiDAR"
-            ? new[] { "nearby_lidar_vegetation.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
-            : new[] { "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
+            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
+            : new[] { "corridor_preview.geojson", "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
         return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
         {
             var info = new FileInfo(path);
@@ -382,8 +383,10 @@ public partial class MainWindow : Window
             DashboardView.MapPreviewImage.Visibility = Visibility.Collapsed;
             DashboardView.MapPlaceholder.Visibility = Visibility.Visible;
             DashboardView.MapPathText.Text = "No generated map found";
+            LoadInteractiveMap(outputDirectory);
             return;
         }
+
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -394,6 +397,28 @@ public partial class MainWindow : Window
         DashboardView.MapPreviewImage.Visibility = Visibility.Visible;
         DashboardView.MapPlaceholder.Visibility = Visibility.Collapsed;
         DashboardView.MapPathText.Text = mapPath;
+        LoadInteractiveMap(outputDirectory);
+    }
+
+    private void LoadInteractiveMap(string outputDirectory)
+    {
+        var corridorPreviewPath = Path.Combine(outputDirectory, "corridor_preview.geojson");
+        if (!File.Exists(corridorPreviewPath))
+        {
+            var configuredCorridor = _configuration!.Job.CorridorPath;
+            corridorPreviewPath = Path.IsPathRooted(configuredCorridor)
+                ? configuredCorridor
+                : Path.GetFullPath(Path.Combine(
+                    _configuration.ResolveWorkingDirectory(_configurationPath!), configuredCorridor));
+        }
+
+        var lidarObservations = Path.Combine(outputDirectory, "nearby_lidar_vegetation.geojson");
+        var vectorObservations = Path.Combine(outputDirectory, "nearby_vegetation.geojson");
+        var observationsPath = File.Exists(lidarObservations)
+            ? lidarObservations
+            : File.Exists(vectorObservations) ? vectorObservations : null;
+
+        MapView.LoadMap(corridorPreviewPath, observationsPath);
     }
 
     private async Task RefreshHistoryAsync()
@@ -413,6 +438,7 @@ public partial class MainWindow : Window
     private void DashboardNavButton_Click(object sender, RoutedEventArgs e)
     {
         DashboardView.Visibility = Visibility.Visible;
+        MapView.Visibility = Visibility.Collapsed;
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
@@ -420,9 +446,24 @@ public partial class MainWindow : Window
         _ = RefreshDashboardAsync();
     }
 
+    private void MapNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardView.Visibility = Visibility.Collapsed;
+        MapView.Visibility = Visibility.Visible;
+        AnalysisView.Visibility = Visibility.Collapsed;
+        HistoryView.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
+        SetPageHeader("WORKSPACE / MAP", "Interactive spatial viewer", "Explore corridor geometry and vegetation observations, then inspect individual feature attributes.");
+        var outputDirectory = Path.IsPathRooted(_configuration!.Job.OutputDirectory)
+            ? _configuration.Job.OutputDirectory
+            : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), _configuration.Job.OutputDirectory));
+        LoadInteractiveMap(outputDirectory);
+    }
+
     private void AnalysisNavButton_Click(object sender, RoutedEventArgs e)
     {
         DashboardView.Visibility = Visibility.Collapsed;
+        MapView.Visibility = Visibility.Collapsed;
         AnalysisView.Visibility = Visibility.Visible;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
@@ -432,6 +473,7 @@ public partial class MainWindow : Window
     private void HistoryNavButton_Click(object sender, RoutedEventArgs e)
     {
         DashboardView.Visibility = Visibility.Collapsed;
+        MapView.Visibility = Visibility.Collapsed;
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Visible;
         TerminalView.Visibility = Visibility.Collapsed;
@@ -442,6 +484,7 @@ public partial class MainWindow : Window
     private async void TerminalNavButton_Click(object sender, RoutedEventArgs e)
     {
         DashboardView.Visibility = Visibility.Collapsed;
+        MapView.Visibility = Visibility.Collapsed;
         AnalysisView.Visibility = Visibility.Collapsed;
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Visible;
