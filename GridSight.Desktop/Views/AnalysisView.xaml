@@ -92,6 +92,8 @@
                                     <DataGridTextColumn Header="STATUS" Binding="{Binding State}" Width="90"/>
                                     <DataGridTextColumn Header="PROGRESS" Binding="{Binding ProgressPercent, StringFormat={}{0}%}" Width="85"/>
                                     <DataGridTextColumn Header="STAGE" Binding="{Binding Stage}" Width="*"/>
+                                    <DataGridTextColumn Header="OUTPUT DIRECTORY" Binding="{Binding OutputDirectory}" Width="180"/>
+                                    <DataGridTextColumn Header="ERROR" Binding="{Binding Error}" Width="180"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                             <DockPanel Grid.Row="3" LastChildFill="True">
