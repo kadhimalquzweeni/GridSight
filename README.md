@@ -336,3 +336,26 @@ The Python reporting step also exports `corridor_preview.geojson` in EPSG:4326. 
 The native WPF 3D viewer loads support structures, conductor phases and individual vegetation observations alongside the sampled LAS/LAZ point cloud. Click a support, conductor span or vegetation observation to highlight it and inspect its attributes. The asset register can be searched by asset identifier, asset type, corridor and attribute values; selecting a register entry also highlights the corresponding 3D feature. Selected asset details can be exported as JSON.
 
 Independent layer controls show or hide ground returns, vegetation, support structures and conductor phases. Vegetation observations are coloured by illustrative nearest sampled-conductor distance bands (under 5 m, 5–10 m and 10 m or more). These bands are visual aids only and are not regulatory thresholds or electrical safety limits. All network geometry, elevations and proximity values remain synthetic educational data.
+
+
+## Milestone 19: Ground terrain modelling and corridor elevation profiles
+
+The LiDAR workflow can build an illustrative digital terrain model (DTM) from LAS/LAZ ground-class returns. Ground points are transformed into the corridor's local projected CRS, duplicate samples are removed, and a regular grid is interpolated with inverse-distance weighting. The GeoTIFF records its CRS, grid transform, NoData value and interpolation settings. Cells without a ground return inside the configured maximum interpolation distance remain NoData rather than being extrapolated across unsupported areas.
+
+The workflow also samples terrain elevation along each corridor centreline at a configurable chainage interval. elevation_profile.csv records chainage, projected coordinates, estimated terrain elevation, nearest ground-sample distance and (when a synthetic network asset export is present) nearby support and conductor elevations. terrain_summary.json records grid dimensions, valid/NoData cell counts and elevation statistics. terrain_model.json contains a compact source-CRS grid for the native 3D viewer.
+
+The desktop LiDAR workflow enables terrain modelling automatically. The 3D point-cloud workspace displays a toggleable terrain wireframe and a 2D elevation profile for the first corridor route. The full-resolution, georeferenced terrain product is terrain_dtm.tif; the compact JSON mesh is only a visualisation aid.
+
+Run terrain modelling directly from PowerShell:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --buffer-meters 25 --terrain-model
+```
+
+Adjust grid resolution, interpolation distance and profile sampling interval:
+
+```powershell
+python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-cloud sample-data/corridor_lidar_sample.las --output output --terrain-model --terrain-resolution-metres 2 --terrain-max-distance-metres 15 --profile-interval-metres 10
+```
+
+Raster resolution and horizontal interpolation distances are expressed in metres in the projected analysis CRS. Elevation values preserve the LAS/LAZ source Z units; the pipeline does not infer or convert vertical datums or units. IDW is a practical interpolation for this educational sample, not a substitute for a classified and quality-controlled survey DTM. Terrain, support and conductor profile values are illustrative and must not be used for real-world engineering, asset clearance or electrical safety decisions.
