@@ -54,7 +54,8 @@ public sealed class PointCloudViewport : FrameworkElement
     public bool ShowVegetation { get; private set; } = true;
     public bool ShowSupports { get; private set; } = true;
     public bool ShowConductors { get; private set; } = true;
-    public bool ShowTerrain { get; private set; } = true;\n    public bool ShowChanges { get; private set; } = true;
+    public bool ShowTerrain { get; private set; } = true;
+    public bool ShowChanges { get; private set; } = true;
     public event Action<AssetInspection?>? AssetSelected;
 
     public PointCloudViewport()
@@ -208,11 +209,53 @@ public sealed class PointCloudViewport : FrameworkElement
         InvalidateVisual();
     }
 
-    public void ClearChangeModel()\n    {\n        _assets.RemoveAll(asset => asset.AssetType == "vegetation_change");\n        if (_selectedAssetId is not null && !_assets.Any(asset => asset.AssetId == _selectedAssetId)) { _selectedAssetId = null; AssetSelected?.Invoke(null); }\n        InvalidateVisual();\n    }\n\n    public void LoadChangeModel(string path)\n    {\n        if (!File.Exists(path)) throw new FileNotFoundException("The vegetation change model JSON file was not found.", path);\n        using var document = JsonDocument.Parse(File.ReadAllText(path));\n        var root = document.RootElement;\n        if (!root.TryGetProperty("model_type", out var modelType) || modelType.GetString() != "gridsight_vegetation_change")\n            throw new InvalidDataException("The file is not a supported GridSight vegetation change model.");\n        var changes = new List<InspectableAsset>();\n        foreach (var feature in root.GetProperty("features").EnumerateArray())\n        {\n            var coordinates = ReadCoordinates(JsonDocument.Parse("{\\"coordinates\\":[" + feature.GetProperty("coordinates").GetRawText() + "]}").RootElement.GetProperty("coordinates"));\n            if (coordinates.Count != 1) continue;\n            var kind = GetString(feature, "change_type", "stable");\n            var colour = kind switch\n            {\n                "new" => Color.FromRgb(72, 190, 230),\n                "removed" => Color.FromRgb(160, 160, 170),\n                "growth" => Color.FromRgb(239, 91, 83),\n                "reduction" => Color.FromRgb(85, 190, 130),\n                _ => Color.FromRgb(226, 184, 86)\n            };\n            changes.Add(new InspectableAsset(GetString(feature, "asset_id", "Change"), "vegetation_change", coordinates, CreateFrozenPen(colour, 2), coordinates[0], ReadProperties(feature)));\n        }\n        ClearChangeModel();\n        _assets.AddRange(changes);\n        InvalidateVisual();\n    }\n\n    public void ClearNetworkModel()
+    public void ClearChangeModel()
     {
-        _assets.Clear();
-        _selectedAssetId = null;
-        AssetSelected?.Invoke(null);
+        _assets.RemoveAll(asset => asset.AssetType == "vegetation_change");
+        if (_selectedAssetId is not null && !_assets.Any(asset => asset.AssetId == _selectedAssetId)) { _selectedAssetId = null; AssetSelected?.Invoke(null); }
+        InvalidateVisual();
+    }
+
+    public void LoadChangeModel(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("The vegetation change model JSON file was not found.", path);
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var root = document.RootElement;
+        if (!root.TryGetProperty("model_type", out var modelType) || modelType.GetString() != "gridsight_vegetation_change")
+            throw new InvalidDataException("The file is not a supported GridSight vegetation change model.");
+
+        var changes = new List<InspectableAsset>();
+        foreach (var feature in root.GetProperty("features").EnumerateArray())
+        {
+            var coordinate = feature.GetProperty("coordinates");
+            if (coordinate.ValueKind != JsonValueKind.Array || coordinate.GetArrayLength() != 3) continue;
+            var position = new CloudCoordinate(coordinate[0].GetDouble(), coordinate[1].GetDouble(), coordinate[2].GetDouble());
+            var kind = GetString(feature, "change_type", "stable");
+            var colour = kind switch
+            {
+                "new" => Color.FromRgb(72, 190, 230),
+                "removed" => Color.FromRgb(160, 160, 170),
+                "growth" => Color.FromRgb(239, 91, 83),
+                "reduction" => Color.FromRgb(85, 190, 130),
+                _ => Color.FromRgb(226, 184, 86)
+            };
+            changes.Add(new InspectableAsset(
+                GetString(feature, "asset_id", "Change"), "vegetation_change",
+                [position], CreateFrozenPen(colour, 2), position, ReadProperties(feature)));
+        }
+        ClearChangeModel();
+        _assets.AddRange(changes);
+        InvalidateVisual();
+    }
+
+    public void ClearNetworkModel()
+    {
+        _assets.RemoveAll(asset => asset.AssetType != "vegetation_change");
+        if (_selectedAssetId is not null && !_assets.Any(asset => asset.AssetId == _selectedAssetId))
+        {
+            _selectedAssetId = null;
+            AssetSelected?.Invoke(null);
+        }
         InvalidateVisual();
     }
 
@@ -274,7 +317,7 @@ public sealed class PointCloudViewport : FrameworkElement
             }
         }
 
-        _assets.Clear();
+        _assets.RemoveAll(asset => asset.AssetType != "vegetation_change");
         _assets.AddRange(assets);
         _selectedAssetId = null;
         AssetSelected?.Invoke(null);
@@ -289,7 +332,8 @@ public sealed class PointCloudViewport : FrameworkElement
             case "vegetation": ShowVegetation = visible; break;
             case "supports": ShowSupports = visible; break;
             case "conductors": ShowConductors = visible; break;
-            case "terrain": ShowTerrain = visible; break;\n            case "changes": ShowChanges = visible; break;
+            case "terrain": ShowTerrain = visible; break;
+            case "changes": ShowChanges = visible; break;
         }
         InvalidateVisual();
     }
@@ -444,7 +488,8 @@ public sealed class PointCloudViewport : FrameworkElement
     {
         "support_structure" => ShowSupports,
         "overhead_conductor" => ShowConductors,
-        "vegetation_observation" => ShowVegetation,\n        "vegetation_change" => ShowChanges,
+        "vegetation_observation" => ShowVegetation,
+        "vegetation_change" => ShowChanges,
         _ => true
     };
 
