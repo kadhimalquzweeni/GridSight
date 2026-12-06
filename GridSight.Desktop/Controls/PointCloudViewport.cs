@@ -133,32 +133,41 @@ public sealed class PointCloudViewport : FrameworkElement
             modelType.GetString() != "gridsight_terrain_surface")
             throw new InvalidDataException("The file is not a supported GridSight terrain surface.");
 
-        var xs = root.GetProperty("x_coordinates").EnumerateArray().Select(item => item.GetDouble()).ToArray();
-        var ys = root.GetProperty("y_coordinates").EnumerateArray().Select(item => item.GetDouble()).ToArray();
-        var elevations = root.GetProperty("elevation_rows");
-        if (xs.Length == 0 || ys.Length == 0 || xs.Length > 80 || ys.Length > 80 ||
-            elevations.GetArrayLength() != ys.Length)
+        var columns = root.GetProperty("grid_columns").GetInt32();
+        var rows = root.GetProperty("grid_rows").GetInt32();
+        var terrainRows = root.GetProperty("terrain_rows");
+        if (columns < 1 || rows < 1 || columns > 80 || rows > 80 || terrainRows.GetArrayLength() != rows)
             throw new InvalidDataException("The terrain grid dimensions are invalid or exceed the 80 x 80 viewer limit.");
 
-        var grid = new double?[ys.Length][];
+        var grid = new CloudCoordinate?[rows, columns];
         var rowIndex = 0;
-        foreach (var row in elevations.EnumerateArray())
+        foreach (var row in terrainRows.EnumerateArray())
         {
-            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != xs.Length)
-                throw new InvalidDataException("Terrain elevation rows do not match the coordinate grid.");
-            grid[rowIndex++] = row.EnumerateArray()
-                .Select(value => value.ValueKind == JsonValueKind.Number ? value.GetDouble() : (double?)null)
-                .ToArray();
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != columns)
+                throw new InvalidDataException("Terrain coordinate rows do not match the declared grid dimensions.");
+            var columnIndex = 0;
+            foreach (var cell in row.EnumerateArray())
+            {
+                if (cell.ValueKind == JsonValueKind.Array)
+                {
+                    if (cell.GetArrayLength() != 3)
+                        throw new InvalidDataException("Each terrain vertex must contain X, Y and Z values.");
+                    grid[rowIndex, columnIndex] = new CloudCoordinate(
+                        cell[0].GetDouble(), cell[1].GetDouble(), cell[2].GetDouble());
+                }
+                columnIndex++;
+            }
+            rowIndex++;
         }
 
         _terrainLines.Clear();
-        for (var row = 0; row < ys.Length; row++)
+        for (var row = 0; row < rows; row++)
         {
             var horizontal = new List<CloudCoordinate>();
-            for (var column = 0; column < xs.Length; column++)
+            for (var column = 0; column < columns; column++)
             {
-                var z = grid[row][column];
-                if (z.HasValue) horizontal.Add(new CloudCoordinate(xs[column], ys[row], z.Value));
+                var coordinate = grid[row, column];
+                if (coordinate is not null) horizontal.Add(coordinate);
                 else
                 {
                     if (horizontal.Count > 1) _terrainLines.Add(horizontal);
@@ -167,13 +176,13 @@ public sealed class PointCloudViewport : FrameworkElement
             }
             if (horizontal.Count > 1) _terrainLines.Add(horizontal);
         }
-        for (var column = 0; column < xs.Length; column++)
+        for (var column = 0; column < columns; column++)
         {
             var vertical = new List<CloudCoordinate>();
-            for (var row = 0; row < ys.Length; row++)
+            for (var row = 0; row < rows; row++)
             {
-                var z = grid[row][column];
-                if (z.HasValue) vertical.Add(new CloudCoordinate(xs[column], ys[row], z.Value));
+                var coordinate = grid[row, column];
+                if (coordinate is not null) vertical.Add(coordinate);
                 else
                 {
                     if (vertical.Count > 1) _terrainLines.Add(vertical);
@@ -181,6 +190,20 @@ public sealed class PointCloudViewport : FrameworkElement
                 }
             }
             if (vertical.Count > 1) _terrainLines.Add(vertical);
+        }
+
+        if (_points.Count == 0)
+        {
+            var coordinates = grid.Cast<CloudCoordinate?>().Where(item => item is not null).Cast<CloudCoordinate>().ToArray();
+            if (coordinates.Length > 0)
+            {
+                var minX = coordinates.Min(item => item.X); var maxX = coordinates.Max(item => item.X);
+                var minY = coordinates.Min(item => item.Y); var maxY = coordinates.Max(item => item.Y);
+                var minZ = coordinates.Min(item => item.Z); var maxZ = coordinates.Max(item => item.Z);
+                _centerX = (minX + maxX) / 2; _centerY = (minY + maxY) / 2; _centerZ = (minZ + maxZ) / 2;
+                _extent = Math.Max(1, Math.Max(maxX - minX, Math.Max(maxY - minY, maxZ - minZ)));
+                ResetView();
+            }
         }
         InvalidateVisual();
     }
