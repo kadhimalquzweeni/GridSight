@@ -1,4 +1,5 @@
 using GridSight.Core;
+using GridSight.Api.Storage;
 
 namespace GridSight.Api.Contracts;
 
@@ -40,3 +41,22 @@ public sealed record ArtifactResponse(
     string RelativePath,
     long SizeBytes,
     DateTimeOffset LastModifiedUtc);
+
+
+public sealed record DatasetResponse(
+    Guid Id,
+    string Name,
+    string DatasetType,
+    string FileName,
+    long SizeBytes,
+    string Sha256,
+    DateTimeOffset UploadedAtUtc,
+    DateOnly? SurveyDate,
+    int Version,
+    long? FeatureCount)
+{
+    public static DatasetResponse From(GridSightDataset dataset) => new(
+        dataset.Id, dataset.Name, dataset.DatasetType, dataset.FileName,
+        dataset.SizeBytes, dataset.Sha256, dataset.UploadedAtUtc,
+        dataset.SurveyDate, dataset.Version, dataset.FeatureCount);
+}
