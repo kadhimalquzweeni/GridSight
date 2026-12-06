@@ -3,7 +3,7 @@ using Npgsql;
 namespace GridSight.Core;
 
 /// <summary>PostgreSQL/PostGIS implementation for run history and spatial output features.</summary>
-public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpatialAnalysisRepository, IAsyncDisposable
+public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpatialAnalysisRepository, IGridSightJobRepository, IAsyncDisposable
 {
     private readonly NpgsqlDataSource _dataSource;
     public PostgresAnalysisRunRepository(string connectionString)
@@ -52,6 +52,18 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
             );
             CREATE INDEX IF NOT EXISTS ix_analysis_features_geometry ON analysis_features USING GIST (geometry);
             CREATE INDEX IF NOT EXISTS ix_analysis_features_run ON analysis_features(analysis_run_id);
+            CREATE TABLE IF NOT EXISTS analysis_jobs (
+                id UUID PRIMARY KEY,
+                submitted_at_utc TIMESTAMPTZ NOT NULL,
+                started_at_utc TIMESTAMPTZ NULL,
+                completed_at_utc TIMESTAMPTZ NULL,
+                state TEXT NOT NULL,
+                progress_percent INTEGER NOT NULL DEFAULT 0,
+                stage TEXT NOT NULL,
+                error TEXT NULL,
+                options_json JSONB NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_analysis_jobs_submitted ON analysis_jobs(submitted_at_utc DESC);
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -201,4 +213,68 @@ public sealed class PostgresAnalysisRunRepository : IAnalysisRunRepository, ISpa
     }
 
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
+
+    public async Task SaveJobAsync(GridSightPersistedJob job, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO analysis_jobs (id, submitted_at_utc, started_at_utc, completed_at_utc,
+                state, progress_percent, stage, error, options_json)
+            VALUES (@id, @submitted, @started, @completed, @state, @progress, @stage, @error, CAST(@options AS jsonb))
+            ON CONFLICT (id) DO UPDATE SET started_at_utc=EXCLUDED.started_at_utc,
+                completed_at_utc=EXCLUDED.completed_at_utc, state=EXCLUDED.state,
+                progress_percent=EXCLUDED.progress_percent, stage=EXCLUDED.stage,
+                error=EXCLUDED.error, options_json=EXCLUDED.options_json;
+            """;
+        command.Parameters.AddWithValue("id", job.Id);
+        command.Parameters.AddWithValue("submitted", job.SubmittedAtUtc);
+        command.Parameters.AddWithValue("started", (object?)job.StartedAtUtc ?? DBNull.Value);
+        command.Parameters.AddWithValue("completed", (object?)job.CompletedAtUtc ?? DBNull.Value);
+        command.Parameters.AddWithValue("state", job.State);
+        command.Parameters.AddWithValue("progress", job.ProgressPercent);
+        command.Parameters.AddWithValue("stage", job.Stage);
+        command.Parameters.AddWithValue("error", (object?)job.Error ?? DBNull.Value);
+        command.Parameters.AddWithValue("options", job.OptionsJson);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<GridSightPersistedJob>> GetJobsAsync(int limit = 500, CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 5000) throw new ArgumentOutOfRangeException(nameof(limit));
+        var jobs = new List<GridSightPersistedJob>();
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, submitted_at_utc, started_at_utc, completed_at_utc, state,
+                progress_percent, stage, error, options_json::text
+            FROM analysis_jobs ORDER BY submitted_at_utc DESC LIMIT @limit;
+            """;
+        command.Parameters.AddWithValue("limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            jobs.Add(new GridSightPersistedJob(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1),
+                reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3),
+                reader.GetString(4), reader.GetInt32(5), reader.GetString(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetString(8)));
+        return jobs;
+    }
+
+    public async Task<int> MarkInterruptedJobsAsync(DateTimeOffset recoveredAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE analysis_jobs
+            SET state='Failed', completed_at_utc=@recovered,
+                stage='Interrupted by application shutdown or crash',
+                error=COALESCE(error, 'The application stopped before this job completed.')
+            WHERE state='Running';
+            """;
+        command.Parameters.AddWithValue("recovered", recoveredAtUtc);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
 }
