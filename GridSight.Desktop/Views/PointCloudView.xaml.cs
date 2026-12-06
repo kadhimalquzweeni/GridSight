@@ -2,13 +2,12 @@ using Microsoft.Win32;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using GridSight.Desktop.Controls;
 
 namespace GridSight.Desktop.Views;
 
 public partial class PointCloudView : UserControl
 {
-    private string? _previewPath;
-
     public PointCloudView()
     {
         InitializeComponent();
@@ -17,7 +16,6 @@ public partial class PointCloudView : UserControl
 
     public void LoadPreview(string path)
     {
-        _previewPath = path;
         if (!File.Exists(path))
         {
             PointCloudCanvas.ClearNetworkModel();
@@ -46,7 +44,7 @@ public partial class PointCloudView : UserControl
         }
     }
 
-    private void ShowSelectedAsset(Controls.AssetInspection? asset)
+    private void ShowSelectedAsset(AssetInspection? asset)
     {
         if (asset is null)
         {

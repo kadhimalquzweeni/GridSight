@@ -327,9 +327,12 @@ def analyse_network_clearance(
             coordinates.append([float(viewer_x), float(viewer_y), float(z)])
         viewer_conductors.append({
             "asset_id": feature["properties"]["asset_id"],
+            "asset_type": feature["properties"]["asset_type"],
             "corridor_id": feature["properties"]["corridor_id"],
             "span_id": feature["properties"]["span_id"],
             "phase": feature["properties"]["phase"],
+            "span_length_metres": feature["properties"]["span_length_metres"],
+            "illustrative_sag_metres": feature["properties"]["illustrative_sag_metres"],
             "coordinates": coordinates,
         })
     viewer_vegetation = []

@@ -138,7 +138,7 @@ public sealed class PointCloudViewport : FrameworkElement
                 assets.Add(new InspectableAsset(
                     GetString(structure, "asset_id", "Support"), "support_structure",
                     [new CloudCoordinate(x, y, baseZ), new CloudCoordinate(x, y, topZ)],
-                    SupportPen, new Point(x, y, topZ), properties));
+                    SupportPen, new CloudCoordinate(x, y, topZ), properties));
             }
         }
 
@@ -209,6 +209,8 @@ public sealed class PointCloudViewport : FrameworkElement
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var property in element.EnumerateObject())
+        {
+            if (property.NameEquals("coordinates")) continue;
             result[property.Name] = property.Value.ValueKind switch
             {
                 JsonValueKind.String => property.Value.GetString() ?? string.Empty,
@@ -218,6 +220,7 @@ public sealed class PointCloudViewport : FrameworkElement
                 JsonValueKind.Null => "—",
                 _ => property.Value.GetRawText()
             };
+        }
         return result;
     }
 
@@ -276,8 +279,7 @@ public sealed class PointCloudViewport : FrameworkElement
             if (point.Classification is 3 or 4 or 5 && !ShowVegetation) continue;
             var projected = Project(new CloudCoordinate(point.X, point.Y, point.Z), cosYaw, sinYaw, cosPitch, fit, cx, cy);
             if (!IsVisible(projected)) continue;
-            var colour = Shade(point.Colour, point, cosYaw, sinYaw, cosPitch);
-            dc.DrawEllipse(GetPointBrush(colour), null, projected, 1.6, 1.6);
+            dc.DrawEllipse(GetPointBrush(point.Colour), null, projected, 1.6, 1.6);
             renderedCount++;
         }
 
@@ -318,13 +320,6 @@ public sealed class PointCloudViewport : FrameworkElement
         var detailLabel = stride > 1 ? $"{renderedCount:N0} preview points while moving • {_points.Count:N0} full detail on release" : $"{_points.Count:N0} points";
         DrawLabel(dc, $"{detailLabel} • {_assets.Count:N0} inspectable assets • click an asset to inspect", 14, 14);
         DrawAxis(dc);
-    }
-
-    private static Color Shade(Color source, CloudPoint point, double cosYaw, double sinYaw, double cosPitch)
-    {
-        var y = (point.X - 0) * 0; // Keep the classification colour stable during camera movement.
-        _ = y; _ = cosYaw; _ = sinYaw; _ = cosPitch;
-        return source;
     }
 
     private bool IsLayerVisible(string assetType) => assetType switch
