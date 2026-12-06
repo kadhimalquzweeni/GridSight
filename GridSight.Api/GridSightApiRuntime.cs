@@ -158,11 +158,9 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             var baselineSpatial = baselineDataset.SpatialMetadata;
             var currentSpatial = currentDataset.SpatialMetadata;
             if (baselineSpatial is null || currentSpatial is null
-                || baselineSpatial.CoordinateReferenceSystem is not { } baselineCrs
-                || currentSpatial.CoordinateReferenceSystem is not { } currentCrs
-                || baselineCrs is "Unknown" or "Unspecified LAS CRS"
-                || currentCrs is "Unknown" or "Unspecified LAS CRS"
-                || !string.Equals(baselineCrs, currentCrs, StringComparison.Ordinal)
+                || baselineSpatial.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
+                || currentSpatial.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
+                || !string.Equals(baselineSpatial.CoordinateReferenceSystem, currentSpatial.CoordinateReferenceSystem, StringComparison.Ordinal)
                 || !string.Equals(baselineSpatial.HorizontalUnits, currentSpatial.HorizontalUnits, StringComparison.Ordinal)
                 || baselineSpatial.HorizontalUnits is "Unspecified LAS source units" or "Unknown")
                 throw new ArgumentException("The selected surveys must have matching, declared horizontal CRS and units before comparison.");
