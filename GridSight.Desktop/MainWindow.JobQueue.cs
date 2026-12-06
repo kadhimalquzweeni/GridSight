@@ -116,10 +116,10 @@ public partial class MainWindow
                     _latestOutputDirectory = outputDirectory;
                 }
             });
-            _ = Dispatcher.InvokeAsync(async () =>
+            _ = Dispatcher.InvokeAsync(() =>
             {
-                await RefreshDashboardAsync();
-                await RefreshHistoryAsync();
+                _ = RefreshDashboardAsync();
+                _ = RefreshHistoryAsync();
             });
             return new GridSightJobResult(exitCode == 0,
                 exitCode == 0 ? null : $"Python pipeline exited with code {exitCode}.");
