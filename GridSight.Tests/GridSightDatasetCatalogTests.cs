@@ -25,6 +25,7 @@ public sealed class GridSightDatasetCatalogTests
             Assert.Equal(1, uploaded.FeatureCount);
             Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploaded.Sha256);
             Assert.Equal(bytes.Length, uploaded.SizeBytes);
+            Assert.Equal((ulong)1, uploaded.PointCount);
             Assert.True(File.Exists(catalog.GetFilePath(uploaded)));
 
             var reloaded = new GridSightDatasetCatalog(root);
