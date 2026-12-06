@@ -1,0 +1,195 @@
+using GridSight.Core;
+using System.IO;
+using System.Windows;
+
+namespace GridSight.Desktop;
+
+public partial class MainWindow
+{
+    private void InitializeJobQueue()
+    {
+        _jobQueue = new GridSightJobQueue(ExecuteQueuedJobAsync, maxConcurrentJobs: 1, maxQueuedJobs: 50);
+        _jobQueue.JobChanged += JobQueue_JobChanged;
+    }
+
+    private async Task QueueAnalysisAsync()
+    {
+        try
+        {
+            var options = BuildJobOptions();
+            var errors = options.Validate();
+            if (errors.Count > 0)
+                throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+
+            var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
+            var runner = new PythonPipelineRunner(workingDirectory);
+            await runner.EnsurePipelineAvailableAsync(options.PythonExecutable);
+            var jobId = await _jobQueue!.SubmitAsync(options);
+            AppendConsole($"Queued analysis job {jobId}");
+            AnalysisView.RunStatusText.Text = $"Queued job {jobId}";
+            JobsGridRefresh();
+        }
+        catch (Exception exception)
+        {
+            ShowError("Unable to queue analysis", exception);
+            AnalysisView.RunStatusText.Text = "Unable to queue analysis";
+        }
+    }
+
+    private async Task<GridSightJobResult> ExecuteQueuedJobAsync(
+        GridSightJobOptions options,
+        IProgress<(int Percent, string Stage)> queueProgress,
+        CancellationToken cancellationToken)
+    {
+        var workingDirectory = _configuration!.ResolveWorkingDirectory(_configurationPath!);
+        var inputType = options.PointCloudPath is null ? "Vector" : "LiDAR";
+        var inputPath = options.VegetationPath ?? options.PointCloudPath!;
+        var outputDirectory = Path.IsPathRooted(options.OutputDirectory)
+            ? options.OutputDirectory
+            : Path.GetFullPath(Path.Combine(workingDirectory, options.OutputDirectory));
+        var runId = Guid.NewGuid();
+        var repository = await GetRepositoryAsync();
+        await repository.CreateRunAsync(new AnalysisRun(runId, DateTimeOffset.UtcNow, null, "Running",
+            inputType, options.CorridorPath, inputPath, options.OutputDirectory, options.BufferMeters,
+            null, string.Empty, string.Empty), cancellationToken);
+
+        var standardOutput = string.Empty;
+        var standardError = string.Empty;
+        var exitCode = -1;
+        try
+        {
+            await Dispatcher.InvokeAsync(() =>
+            {
+                AnalysisView.ConsoleOutputBox.Clear();
+                AppendConsole($"GridSight run {runId}");
+                AppendConsole($"Input type: {inputType}");
+                AppendConsole($"Database: {_configuration.DatabaseProvider}");
+                AppendConsole($"Python: {options.PythonExecutable}");
+            });
+
+            var runner = new PythonPipelineRunner(workingDirectory);
+            var pipelineProgress = new Progress<PipelineProgress>(update =>
+            {
+                queueProgress.Report((update.Percent, update.Stage));
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    if (!string.IsNullOrWhiteSpace(update.Message))
+                        AppendConsole(update.IsError ? $"[Python] {update.Message}" : update.Message);
+                    AnalysisView.RunProgressBar.Value = update.Percent;
+                    AnalysisView.RunStatusText.Text = update.Stage;
+                });
+            });
+
+            var result = await runner.RunAsync(options, pipelineProgress, cancellationToken);
+            standardOutput = result.StandardOutput;
+            standardError = result.StandardError;
+            exitCode = result.ExitCode;
+            var artifacts = DiscoverArtifacts(options, inputType, runId, outputDirectory);
+
+            if (exitCode == 0 && repository is ISpatialAnalysisRepository spatialRepository)
+            {
+                foreach (var artifact in artifacts.Where(item =>
+                    item.FileName.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await spatialRepository.StoreGeoJsonFeaturesAsync(runId,
+                        Path.Combine(outputDirectory, artifact.RelativePath), cancellationToken);
+                }
+            }
+
+            var status = exitCode == 0 ? "Succeeded" : "Failed";
+            await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, status, exitCode,
+                standardOutput, standardError, artifacts, cancellationToken);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                AppendConsole(exitCode == 0
+                    ? $"Run completed successfully. Run ID: {runId}"
+                    : $"Run failed with exit code {exitCode}.");
+                AnalysisView.RunStatusText.Text = exitCode == 0
+                    ? "Analysis completed successfully"
+                    : $"Analysis failed (exit {exitCode})";
+                if (exitCode == 0)
+                {
+                    LoadMapPreview(outputDirectory);
+                    AppendConsole($"Outputs saved to {outputDirectory}");
+                    _latestOutputDirectory = outputDirectory;
+                }
+            });
+            _ = Dispatcher.InvokeAsync(async () =>
+            {
+                await RefreshDashboardAsync();
+                await RefreshHistoryAsync();
+            });
+            return new GridSightJobResult(exitCode == 0,
+                exitCode == 0 ? null : $"Python pipeline exited with code {exitCode}.");
+        }
+        catch (OperationCanceledException)
+        {
+            standardError = "Analysis cancelled.";
+            await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, "Cancelled", null,
+                standardOutput, standardError, []);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                AppendConsole(standardError);
+                AnalysisView.RunStatusText.Text = "Analysis cancelled";
+            });
+            throw;
+        }
+        catch (Exception exception)
+        {
+            standardError = string.IsNullOrWhiteSpace(standardError)
+                ? exception.ToString()
+                : $"{standardError}{Environment.NewLine}{exception}";
+            try
+            {
+                await repository.CompleteRunAsync(runId, DateTimeOffset.UtcNow, "Failed",
+                    exitCode < 0 ? null : exitCode, standardOutput, standardError, []);
+            }
+            catch (Exception persistenceException)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                    AppendConsole($"Could not persist failure: {persistenceException.Message}"));
+            }
+            await Dispatcher.InvokeAsync(() =>
+            {
+                AppendConsole($"ERROR: {exception.Message}");
+                AnalysisView.RunStatusText.Text = "Analysis failed";
+            });
+            return new GridSightJobResult(false, exception.Message);
+        }
+    }
+
+    private void JobQueue_JobChanged(object? sender, GridSightJobSnapshot snapshot)
+    {
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            JobsGridRefresh();
+            var hasActive = _jobQueue?.GetJobs().Any(job =>
+                job.State is GridSightJobState.Queued or GridSightJobState.Running) == true;
+            AnalysisView.RunProgressBar.Visibility = hasActive ? Visibility.Visible : Visibility.Collapsed;
+            AnalysisView.CancelButton.IsEnabled = hasActive;
+            if (snapshot.State == GridSightJobState.Running)
+            {
+                AnalysisView.RunProgressBar.IsIndeterminate = false;
+                AnalysisView.RunProgressBar.Value = snapshot.ProgressPercent;
+                AnalysisView.RunStatusText.Text = snapshot.Stage;
+            }
+        });
+    }
+
+    private void JobsGridRefresh()
+    {
+        if (_jobQueue is not null)
+            AnalysisView.JobsGrid.ItemsSource = _jobQueue.GetJobs();
+    }
+
+    private void CancelQueuedJob()
+    {
+        if (_jobQueue is null) return;
+        var selected = AnalysisView.JobsGrid.SelectedItem as GridSightJobSnapshot
+            ?? _jobQueue.GetJobs().FirstOrDefault(job =>
+                job.State is GridSightJobState.Running or GridSightJobState.Queued);
+        if (selected is not null) _jobQueue.Cancel(selected.Id);
+    }
+}
