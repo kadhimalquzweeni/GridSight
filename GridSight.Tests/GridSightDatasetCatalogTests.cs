@@ -50,6 +50,50 @@ public sealed class GridSightDatasetCatalogTests
     }
 
     [Fact]
+    public async Task BackfillsSpatialMetadataForExistingCatalogueEntries()
+    {
+        var root = CreateRoot();
+        try
+        {
+            var id = Guid.NewGuid();
+            var directory = Path.Combine(root, id.ToString("N"));
+            Directory.CreateDirectory(directory);
+            var fileName = "legacy.geojson";
+            var geoJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-1.4,54.2]},"properties":{}}]}""";
+            var bytes = Encoding.UTF8.GetBytes(geoJson);
+            await File.WriteAllBytesAsync(Path.Combine(directory, fileName), bytes);
+            var legacyEntry = new[]
+            {
+                new
+                {
+                    Id = id,
+                    Name = "Legacy corridor",
+                    DatasetType = "Vegetation",
+                    FileName = fileName,
+                    RelativePath = Path.Combine(id.ToString("N"), fileName),
+                    SizeBytes = (long)bytes.Length,
+                    Sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+                    UploadedAtUtc = DateTimeOffset.UtcNow,
+                    SurveyDate = (DateOnly?)null,
+                    Version = 1,
+                    FeatureCount = (long?)1,
+                    PointCount = (ulong?)null
+                }
+            };
+            await File.WriteAllTextAsync(Path.Combine(root, "catalog.json"),
+                System.Text.Json.JsonSerializer.Serialize(legacyEntry));
+
+            var catalog = new GridSightDatasetCatalog(root);
+            var stored = Assert.Single(await catalog.GetAllAsync());
+            Assert.NotNull(stored.SpatialMetadata);
+            Assert.Equal(-1.4, stored.SpatialMetadata!.MinX, 6);
+            Assert.Equal(54.2, stored.SpatialMetadata.MaxY, 6);
+            Assert.Contains("SpatialMetadata", await File.ReadAllTextAsync(Path.Combine(root, "catalog.json")));
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
     public async Task RejectsInvalidGeoJsonWithoutRegisteringDataset()
     {
         var root = CreateRoot();
