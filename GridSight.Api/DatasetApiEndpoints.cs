@@ -70,6 +70,19 @@ public static class DatasetApiEndpoints
             return dataset is null ? Results.NotFound() : Results.Ok(DatasetResponse.From(dataset));
         });
 
+        api.MapGet("/datasets/{datasetId:guid}/content", async (
+            Guid datasetId, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            var dataset = await runtime.Datasets.GetAsync(datasetId, context.RequestAborted);
+            if (dataset is null) return Results.NotFound();
+            try
+            {
+                var path = runtime.Datasets.GetFilePath(dataset);
+                return Results.File(path, "application/octet-stream", dataset.FileName, enableRangeProcessing: true);
+            }
+            catch (FileNotFoundException) { return Results.NotFound(); }
+        });
+
         return api;
     }
 }
