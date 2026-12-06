@@ -294,8 +294,24 @@ public sealed class GridSightJobQueue : IAsyncDisposable
     }
 
 
-    private Task PersistAsync(Entry entry, CancellationToken cancellationToken = default)
-        => _persistence?.SaveJobAsync(entry.Persisted(), cancellationToken) ?? Task.CompletedTask;
+    private async Task PersistAsync(Entry entry, CancellationToken cancellationToken = default)
+    {
+        if (_persistence is null) return;
+        await _persistenceGate.WaitAsync(cancellationToken);
+        try
+        {
+            GridSightPersistedJob persisted;
+            lock (_sync) persisted = entry.Persisted();
+            await _persistence.SaveJobAsync(persisted, cancellationToken);
+        }
+        finally { _persistenceGate.Release(); }
+    }
+
+    private async Task PersistProgressAsync(Entry entry)
+    {
+        try { await PersistAsync(entry); }
+        catch { /* A later checkpoint or terminal state will retry persistence. */ }
+    }
 
     private void ReleaseOutput(Entry entry) => _reservedOutputs.TryRemove(entry.OutputKey, out _);
 
@@ -336,5 +352,6 @@ public sealed class GridSightJobQueue : IAsyncDisposable
             entry.Cancellation.Dispose();
         }
         _shutdown.Dispose();
+        _persistenceGate.Dispose();
     }
 }
