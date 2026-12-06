@@ -167,8 +167,10 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             var baselineSpatial = baselineDataset.SpatialMetadata;
             var currentSpatial = currentDataset.SpatialMetadata;
             if (baselineSpatial is null || currentSpatial is null
-                || baselineSpatial.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
-                || currentSpatial.CoordinateReferenceSystem is "Unknown" or "Unspecified LAS CRS"
+                || !(baselineSpatial.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                    || baselineSpatial.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal))
+                || !(currentSpatial.CoordinateReferenceSystem.StartsWith("EPSG:", StringComparison.Ordinal)
+                    || currentSpatial.CoordinateReferenceSystem.StartsWith("LAS WKT CRS VLR:", StringComparison.Ordinal))
                 || !string.Equals(baselineSpatial.CoordinateReferenceSystem, currentSpatial.CoordinateReferenceSystem, StringComparison.Ordinal)
                 || !string.Equals(baselineSpatial.HorizontalUnits, currentSpatial.HorizontalUnits, StringComparison.Ordinal)
                 || baselineSpatial.HorizontalUnits is "Unspecified LAS source units" or "Unknown")
