@@ -96,11 +96,7 @@ def generate_point_cloud(
     vegetation_distance = np.clip(
         vegetation_distance, 0.0, np.linalg.norm(np.diff(vertices, axis=0), axis=1).sum()
     )
-    vegetation_centres, vegetation_normals, _ = _sample_along_line(
-        rng, vegetation_points, vertices
-    )
-    # Use the cluster's along-line station rather than the independent sample
-    # returned above, interpolating the matching centreline position directly.
+    # Interpolate the cluster stations onto the corridor centreline.
     segment_lengths = np.linalg.norm(np.diff(vertices, axis=0), axis=1)
     cumulative = np.concatenate(([0.0], np.cumsum(segment_lengths)))
     segment = np.minimum(
