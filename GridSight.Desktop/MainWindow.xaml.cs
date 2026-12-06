@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private Mutex? _instanceMutex;
     private bool _ownsInstanceMutex;
     private bool _isClosing;
+    private bool _apiWorkerOwnsQueue;
 
     public MainWindow()
     {
@@ -55,6 +56,7 @@ public partial class MainWindow : Window
         TerminalView.TerminalRunButton.Click += RunTerminalCommand_Click;
         TerminalView.TerminalCommandBox.KeyDown += TerminalCommandBox_KeyDown;
         HistoryView.RefreshHistoryButton.Click += RefreshHistory_Click;
+        DatasetBrowserView.StatusChanged += (_, message) => DatabaseStatusText.Text = message;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -67,14 +69,20 @@ public partial class MainWindow : Window
             _repositoryRoot = FindRepositoryRoot();
             _configurationPath = Path.Combine(_repositoryRoot, "config", "gridsight.json");
             _configuration = GridSightConfiguration.Load(_configurationPath);
-            await InitializeJobQueueAsync();
+            try { await InitializeJobQueueAsync(); }
+            catch (InvalidOperationException exception) when (exception.Message.Contains("Another GridSight desktop or API worker", StringComparison.OrdinalIgnoreCase))
+            {
+                _apiWorkerOwnsQueue = true;
+            }
             AnalysisView.CorridorPathBox.Text = _configuration.Job.CorridorPath;
             AnalysisView.InputPathBox.Text = _configuration.Job.VegetationPath ?? _configuration.Job.PointCloudPath ?? string.Empty;
             AnalysisView.InputTypeCombo.SelectedIndex = string.IsNullOrWhiteSpace(_configuration.Job.VegetationPath) ? 1 : 0;
             AnalysisView.BufferMetersBox.Text = _configuration.Job.BufferMeters.ToString(System.Globalization.CultureInfo.InvariantCulture);
             AnalysisView.OutputDirectoryBox.Text = _configuration.Job.OutputDirectory;
             DashboardView.ProviderText.Text = _configuration.DatabaseProvider;
-            DatabaseStatusText.Text = $"{_configuration.DatabaseProvider} configured";
+            DatabaseStatusText.Text = _apiWorkerOwnsQueue
+                ? $"{_configuration.DatabaseProvider} connected • API owns analysis worker"
+                : $"{_configuration.DatabaseProvider} configured";
             PythonStatusText.Text = $"Python: {ResolvePythonExecutable()}";
             await RefreshDashboardAsync();
         }
@@ -384,6 +392,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / OVERVIEW", "Corridor overview", "Monitor analysis activity and inspect generated geospatial outputs.");
         _ = RefreshDashboardAsync();
     }
