@@ -51,7 +51,7 @@ public sealed class MapViewport : FrameworkElement
         InvalidateVisual();
     }
 
-    public void AddGeoJsonLayer(string name, string path, Color stroke, Color fill, bool visible = true, int maximumFeatures = 20000)
+    public void AddGeoJsonLayer(string name, string path, Color stroke, Color fill, bool visible = true, int maximumFeatures = 20000, bool classifyPointCloudClasses = false)
     {
         if (!File.Exists(path))
             throw new FileNotFoundException("GeoJSON layer was not found.", path);
@@ -84,7 +84,7 @@ public sealed class MapViewport : FrameworkElement
             throw new InvalidDataException("The selected GeoJSON must contain a FeatureCollection or Feature.");
         }
 
-        var layer = new MapLayer(name, new SolidColorBrush(stroke), new SolidColorBrush(fill), visible, features);
+        var layer = new MapLayer(name, new SolidColorBrush(stroke), new SolidColorBrush(fill), visible, features, classifyPointCloudClasses);
         layer.Stroke.Freeze();
         layer.Fill.Freeze();
         _layers.Add(layer);
@@ -229,20 +229,61 @@ public sealed class MapViewport : FrameworkElement
                 if (geometry is null) continue;
 
                 var selected = ReferenceEquals(feature, _selectedFeature);
+                var featureStroke = layer.Stroke;
+                var featureFill = layer.Fill;
+                if (layer.ClassifyPointCloudClasses && feature.GeometryType.Contains("Point", StringComparison.Ordinal)
+                    && TryGetClassification(feature.Properties, out var classification))
+                {
+                    featureStroke = GetClassificationBrush(classification);
+                    featureFill = featureStroke;
+                }
                 var pen = selected
                     ? new Pen(new SolidColorBrush(Color.FromRgb(255, 211, 112)), 3d)
-                    : new Pen(layer.Stroke, feature.GeometryType.Contains("Point", StringComparison.Ordinal) ? 1d : 2d);
+                    : new Pen(featureStroke, feature.GeometryType.Contains("Point", StringComparison.Ordinal) ? 1d : 2d);
                 if (selected) pen.Freeze();
 
                 Brush? fill = feature.GeometryType.Contains("Polygon", StringComparison.Ordinal)
-                    ? layer.Fill
-                    : feature.GeometryType.Contains("Point", StringComparison.Ordinal) ? layer.Fill : null;
+                    ? featureFill
+                    : feature.GeometryType.Contains("Point", StringComparison.Ordinal) ? featureFill : null;
 
                 drawingContext.DrawGeometry(fill, pen, geometry);
             }
         }
 
         DrawScaleHint(drawingContext);
+    }
+
+    private static readonly Brush Class3Brush = CreateFrozenBrush(Color.FromRgb(94, 190, 117));
+    private static readonly Brush Class4Brush = CreateFrozenBrush(Color.FromRgb(230, 178, 75));
+    private static readonly Brush Class5Brush = CreateFrozenBrush(Color.FromRgb(225, 100, 88));
+    private static readonly Brush OtherClassBrush = CreateFrozenBrush(Color.FromRgb(150, 171, 181));
+
+    private static Brush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush GetClassificationBrush(int classification) => classification switch
+    {
+        3 => Class3Brush,
+        4 => Class4Brush,
+        5 => Class5Brush,
+        _ => OtherClassBrush
+    };
+
+    private static bool TryGetClassification(JsonElement properties, out int classification)
+    {
+        classification = 0;
+        foreach (var name in new[] { "classification", "class_code" })
+        {
+            if (properties.TryGetProperty(name, out var value)
+                && (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out classification)
+                    || value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out classification)))
+                return true;
+        }
+        return false;
     }
 
     private MapFeature? _selectedFeature;
@@ -483,13 +524,15 @@ public sealed class MapViewport : FrameworkElement
         Brush stroke,
         Brush fill,
         bool visible,
-        List<MapFeature> features)
+        List<MapFeature> features,
+        bool classifyPointCloudClasses)
     {
         public string Name { get; } = name;
         public Brush Stroke { get; } = stroke;
         public Brush Fill { get; } = fill;
         public bool Visible { get; set; } = visible;
         public List<MapFeature> Features { get; } = features;
+        public bool ClassifyPointCloudClasses { get; } = classifyPointCloudClasses;
     }
 
     private sealed record MapFeature(
