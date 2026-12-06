@@ -90,6 +90,95 @@ public static class DatasetApiEndpoints
             catch (FileNotFoundException) { return Results.NotFound(); }
         });
 
+        api.MapGet("/datasets/{datasetId:guid}/preview", async (
+            Guid datasetId, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            var dataset = await runtime.Datasets.GetAsync(datasetId, context.RequestAborted);
+            if (dataset is null) return Results.NotFound();
+            var spatial = dataset.SpatialMetadata;
+            if (spatial is null) return Results.Problem("No spatial extent is available for this dataset.", statusCode: 422);
+            var bounds = new[] { spatial.MinX, spatial.MinY, spatial.MaxX, spatial.MaxY };
+            var ring = new[]
+            {
+                new[] { spatial.MinX, spatial.MinY }, new[] { spatial.MaxX, spatial.MinY },
+                new[] { spatial.MaxX, spatial.MaxY }, new[] { spatial.MinX, spatial.MaxY },
+                new[] { spatial.MinX, spatial.MinY }
+            };
+            return Results.Ok(new
+            {
+                datasetId = dataset.Id,
+                dataset.Name,
+                dataset.DatasetType,
+                dataset.Version,
+                coordinateReferenceSystem = spatial.CoordinateReferenceSystem,
+                horizontalUnits = spatial.HorizontalUnits,
+                bounds,
+                geometry = new { type = "Polygon", coordinates = new[] { ring } },
+                previewKind = dataset.DatasetType == "PointCloud" ? "Point-cloud coverage footprint" : "Feature collection extent",
+                note = "This is an extent preview, not a display of every source feature or point."
+            });
+        });
+
+        api.MapGet("/datasets/{datasetId:guid}/versions", async (
+            Guid datasetId, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            var dataset = await runtime.Datasets.GetAsync(datasetId, context.RequestAborted);
+            if (dataset is null) return Results.NotFound();
+            var versions = (await runtime.Datasets.GetAllAsync(context.RequestAborted))
+                .Where(item => item.DatasetType == dataset.DatasetType
+                    && string.Equals(item.Name, dataset.Name, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.Version)
+                .Select(DatasetResponse.From);
+            return Results.Ok(versions);
+        });
+
+        api.MapGet("/datasets/{datasetId:guid}/overlaps", async (
+            Guid datasetId, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            var dataset = await runtime.Datasets.GetAsync(datasetId, context.RequestAborted);
+            if (dataset is null) return Results.NotFound();
+            if (dataset.SpatialMetadata is not { } source)
+                return Results.Problem("The selected dataset has no spatial extent.", statusCode: 422);
+            var comparisons = (await runtime.Datasets.GetAllAsync(context.RequestAborted))
+                .Where(item => item.Id != datasetId && item.SpatialMetadata is not null)
+                .Select(item =>
+                {
+                    var candidate = item.SpatialMetadata!;
+                    var comparable = string.Equals(source.CoordinateReferenceSystem,
+                        candidate.CoordinateReferenceSystem, StringComparison.Ordinal)
+                        && string.Equals(source.HorizontalUnits, candidate.HorizontalUnits, StringComparison.Ordinal);
+                    if (!comparable)
+                        return new
+                        {
+                            datasetId = item.Id, item.Name, item.DatasetType, item.Version,
+                            comparable = false, overlapArea = (double?)null,
+                            overlapPercentOfSmallerExtent = (double?)null,
+                            reason = "Coordinate reference systems or horizontal units differ."
+                        };
+                    var width = Math.Max(0, Math.Min(source.MaxX, candidate.MaxX) - Math.Max(source.MinX, candidate.MinX));
+                    var height = Math.Max(0, Math.Min(source.MaxY, candidate.MaxY) - Math.Max(source.MinY, candidate.MinY));
+                    var intersection = width * height;
+                    var sourceArea = Math.Max(0, source.MaxX - source.MinX) * Math.Max(0, source.MaxY - source.MinY);
+                    var candidateArea = Math.Max(0, candidate.MaxX - candidate.MinX) * Math.Max(0, candidate.MaxY - candidate.MinY);
+                    var smallerArea = Math.Min(sourceArea, candidateArea);
+                    return new
+                    {
+                        datasetId = item.Id, item.Name, item.DatasetType, item.Version,
+                        comparable = true, overlapArea = intersection,
+                        overlapPercentOfSmallerExtent = smallerArea > 0 ? intersection / smallerArea * 100 : 0,
+                        reason = intersection > 0 ? "Bounding extents intersect." : "Bounding extents do not intersect."
+                    };
+                })
+                .OrderByDescending(item => item.comparable && item.overlapArea.HasValue ? item.overlapArea.Value : -1)
+                .ToArray();
+            return Results.Ok(new
+            {
+                sourceDatasetId = dataset.Id,
+                sourceCoordinateReferenceSystem = source.CoordinateReferenceSystem,
+                comparisons
+            });
+        });
+
         return api;
     }
 }
