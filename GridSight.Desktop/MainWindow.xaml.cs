@@ -423,6 +423,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Collapsed;
         PointCloudView.Visibility = Visibility.Visible;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / LIDAR", "3D point-cloud viewer", "Inspect the sampled LAS/LAZ point cloud with classification colours and interactive 3D navigation.");
         var outputDirectory = _latestOutputDirectory;
         if (string.IsNullOrWhiteSpace(outputDirectory))
@@ -468,6 +469,7 @@ public partial class MainWindow : Window
         HistoryView.Visibility = Visibility.Collapsed;
         TerminalView.Visibility = Visibility.Visible;
         PointCloudView.Visibility = Visibility.Collapsed;
+        DatasetBrowserView.Visibility = Visibility.Collapsed;
         DatasetBrowserView.Visibility = Visibility.Collapsed;
         SetPageHeader("WORKSPACE / TOOLS", "PowerShell terminal", "Run local development, Docker, Python and .NET commands without leaving GridSight.");
         await StartTerminalAsync();
