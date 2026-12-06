@@ -110,12 +110,18 @@ public partial class MainWindow : Window
             DatabaseStatusText.Text = "Starting PostGIS…";
             await StartPostgresContainerAsync();
 
+            if (_jobQueue is not null)
+            {
+                await _jobQueue.DisposeAsync();
+                _jobQueue = null;
+            }
             if (_repository is IAsyncDisposable disposable)
                 await disposable.DisposeAsync();
             _repository = null;
 
             DatabaseStatusText.Text = "PostgreSQL connection set — checking…";
             await RefreshDashboardAsync();
+            await InitializeJobQueueAsync();
         }
         catch (Exception exception)
         {
