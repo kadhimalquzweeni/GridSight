@@ -48,4 +48,37 @@ public sealed class SqliteAnalysisRunRepositoryTests
         Assert.Contains("stopped", recovered.StandardError, StringComparison.OrdinalIgnoreCase);
     }
 
+
+    [Fact]
+    public async Task SharedWorkerLeaseAllowsOnlyOneDesktopOrApiWorker()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"gridsight-lease-{Guid.NewGuid():N}", "runs.db");
+        var repository = new SqliteAnalysisRunRepository(databasePath);
+        await repository.InitializeAsync();
+        var now = DateTimeOffset.UtcNow;
+        Assert.True(await repository.TryAcquireWorkerLeaseAsync("desktop-a", now, now.AddSeconds(30)));
+        Assert.False(await repository.TryAcquireWorkerLeaseAsync("api-b", now, now.AddSeconds(30)));
+        Assert.False(await repository.RenewWorkerLeaseAsync("api-b", now.AddSeconds(60)));
+        Assert.True(await repository.RenewWorkerLeaseAsync("desktop-a", now.AddSeconds(60)));
+        await repository.ReleaseWorkerLeaseAsync("desktop-a");
+        Assert.True(await repository.TryAcquireWorkerLeaseAsync("api-b", now, now.AddSeconds(30)));
+        try { Directory.Delete(Path.GetDirectoryName(databasePath)!, recursive: true); }
+        catch (IOException) { }
+    }
+
+    [Fact]
+    public async Task ExpiredWorkerLeaseCanBeRecoveredByAnotherProcess()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"gridsight-lease-{Guid.NewGuid():N}", "runs.db");
+        var repository = new SqliteAnalysisRunRepository(databasePath);
+        await repository.InitializeAsync();
+        var now = DateTimeOffset.UtcNow;
+        Assert.True(await repository.TryAcquireWorkerLeaseAsync("old-worker", now, now.AddSeconds(30)));
+        Assert.True(await repository.TryAcquireWorkerLeaseAsync("new-worker", now.AddSeconds(31), now.AddSeconds(61)));
+        await repository.ReleaseWorkerLeaseAsync("old-worker");
+        Assert.False(await repository.TryAcquireWorkerLeaseAsync("third-worker", now.AddSeconds(32), now.AddSeconds(62)));
+        try { Directory.Delete(Path.GetDirectoryName(databasePath)!, recursive: true); }
+        catch (IOException) { }
+    }
+
 }
