@@ -54,6 +54,7 @@ def test_build_terrain_model_writes_geotiff_profile_and_viewer_grid(tmp_path):
     assert result["profile_path"].is_file()
     assert result["viewer_path"].is_file()
     assert result["summary_path"].is_file()
+    assert result["summary_csv_path"].is_file()
     viewer = json.loads(result["viewer_path"].read_text(encoding="utf-8"))
     assert viewer["model_type"] == "gridsight_terrain_surface"
     assert viewer["grid_rows"] == len(viewer["terrain_rows"])
