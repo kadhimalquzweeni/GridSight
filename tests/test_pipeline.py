@@ -81,3 +81,6 @@ def test_visual_report_contains_embedded_map_and_tables(tmp_path):
     assert "summary.csv" in report
     assert "old-run.csv" not in report
     assert summary.is_file()
+    corridor_preview = output / "corridor_preview.geojson"
+    assert corridor_preview.is_file()
+    assert gpd.read_file(corridor_preview).crs.to_epsg() == 4326
