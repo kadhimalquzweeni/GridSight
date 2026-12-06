@@ -80,7 +80,7 @@ def test_desktop_preview_exports_native_binary_ply_without_open3d(tmp_path):
     )
 
     raw = output.read_bytes()
-    header, payload = raw.split(b"end_header\\n", maxsplit=1)
+    header, payload = raw.split(b"end_header\n", maxsplit=1)
     assert preview_path == output
     assert b"format binary_little_endian 1.0" in header
     assert b"property double x" in header
