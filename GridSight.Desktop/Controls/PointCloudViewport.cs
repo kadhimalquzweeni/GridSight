@@ -46,6 +46,7 @@ public sealed class PointCloudViewport : FrameworkElement
     public int PointCount => _points.Count;
     public int NetworkLineCount => _assets.Count(asset => asset.AssetType != "vegetation_observation");
     public int AssetCount => _assets.Count;
+    public int TerrainLineCount => _terrainLines.Count;
     public string? SelectedAssetId => _selectedAssetId;
     public IReadOnlyList<AssetInspection> GetInspectableAssets() => _assets
         .Select(asset => new AssetInspection(asset.AssetId, asset.AssetType, asset.Properties)).ToArray();
