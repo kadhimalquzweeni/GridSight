@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private bool _isRunning;
     private Process? _terminalProcess;
     private bool _terminalCommandRunning;
+    private string? _terminalCompletionSignalPath;
 
     public MainWindow()
     {
@@ -459,10 +460,27 @@ public partial class MainWindow : Window
     {
         if (_terminalProcess is { HasExited: false }) return;
 
+        // PowerShell calls its prompt function after each completed command. Use that
+        // lifecycle hook for completion signalling instead of injecting a visible
+        // marker command into the user's input stream.
+        _terminalCompletionSignalPath = Path.Combine(
+            Path.GetTempPath(), $"gridsight-terminal-{Guid.NewGuid():N}.signal");
+        var escapedSignalPath = _terminalCompletionSignalPath.Replace("'", "''");
+        var startupScript = $"""
+            $global:GridSightCompletionSignalPath = '{escapedSignalPath}'
+            function global:prompt {{
+                if ([System.IO.File]::Exists($global:GridSightCompletionSignalPath)) {{
+                    [System.IO.File]::WriteAllText($global:GridSightCompletionSignalPath, 'complete')
+                }}
+                "PS $($executionContext.SessionState.Path.CurrentLocation)> "
+            }}
+            """;
+        var encodedStartupScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(startupScript));
+
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            Arguments = "-NoLogo -NoProfile",
+            Arguments = $"-NoLogo -NoProfile -NoExit -EncodedCommand {encodedStartupScript}",
             WorkingDirectory = _repositoryRoot ?? Environment.CurrentDirectory,
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -500,6 +518,7 @@ public partial class MainWindow : Window
         {
             process.Dispose();
             _terminalProcess = null;
+            _terminalCompletionSignalPath = null;
             TerminalView.TerminalWorkingDirectoryText.Text = "PowerShell unavailable";
             AppendTerminalOutput($"Unable to start PowerShell: {exception.Message}");
         }
@@ -513,6 +532,11 @@ public partial class MainWindow : Window
             AppendTerminalOutput("PowerShell is not running. Select PowerShell in the sidebar to start a new session.");
             return;
         }
+        if (string.IsNullOrWhiteSpace(_terminalCompletionSignalPath))
+        {
+            AppendTerminalOutput("PowerShell completion signalling is unavailable. Restart the shell.");
+            return;
+        }
 
         _terminalCommandRunning = true;
         TerminalView.TerminalRunButton.IsEnabled = false;
@@ -521,31 +545,23 @@ public partial class MainWindow : Window
             if (echoCommand)
                 AppendTerminalOutput($"PS> {command}");
 
-            // Signal completion through a temporary file instead of writing an internal
-            // marker into PowerShell's output stream.
-            var completionFile = Path.Combine(Path.GetTempPath(), $"gridsight-terminal-{Guid.NewGuid():N}.signal");
-            var encodedPath = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(completionFile));
-            var signalCommand = $"& {{ $p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{encodedPath}')); [System.IO.File]::WriteAllText($p, 'complete') }}";
+            // The custom PowerShell prompt marks this file complete after the command
+            // finishes. No internal command is written to or echoed by the shell.
+            var completionFile = _terminalCompletionSignalPath;
+            File.WriteAllText(completionFile, "pending");
+            await _terminalProcess.StandardInput.WriteLineAsync(command);
 
-            try
+            var deadline = DateTime.UtcNow.AddMinutes(30);
+            while (true)
             {
-                await _terminalProcess.StandardInput.WriteLineAsync(command);
-                await _terminalProcess.StandardInput.WriteLineAsync(signalCommand);
-
-                var deadline = DateTime.UtcNow.AddMinutes(30);
-                while (!File.Exists(completionFile))
-                {
-                    if (_terminalProcess.HasExited)
-                        throw new InvalidOperationException("PowerShell exited before the command completed.");
-                    if (DateTime.UtcNow >= deadline)
-                        throw new TimeoutException();
-                    await Task.Delay(100);
-                }
-            }
-            finally
-            {
-                try { if (File.Exists(completionFile)) File.Delete(completionFile); }
-                catch (IOException) { }
+                if (_terminalProcess.HasExited)
+                    throw new InvalidOperationException("PowerShell exited before the command completed.");
+                if (File.Exists(completionFile) &&
+                    string.Equals(File.ReadAllText(completionFile), "complete", StringComparison.Ordinal))
+                    break;
+                if (DateTime.UtcNow >= deadline)
+                    throw new TimeoutException();
+                await Task.Delay(100);
             }
         }
         catch (TimeoutException)
@@ -558,6 +574,14 @@ public partial class MainWindow : Window
         }
         finally
         {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) &&
+                    File.Exists(_terminalCompletionSignalPath))
+                    File.Delete(_terminalCompletionSignalPath);
+            }
+            catch (IOException) { }
+
             _terminalCommandRunning = false;
             TerminalView.TerminalRunButton.IsEnabled = true;
             TerminalView.TerminalCommandBox.Focus();
@@ -614,6 +638,9 @@ public partial class MainWindow : Window
                 _terminalProcess.Kill(entireProcessTree: true);
             _terminalProcess?.Dispose();
             _terminalProcess = null;
+            if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
+                File.Delete(_terminalCompletionSignalPath);
+            _terminalCompletionSignalPath = null;
             TerminalView.TerminalWorkingDirectoryText.Text = "PowerShell stopped";
             AppendTerminalOutput("PowerShell session stopped.");
         }
@@ -698,6 +725,11 @@ public partial class MainWindow : Window
         _runCancellation?.Cancel();
         if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
         _terminalProcess?.Dispose();
+        if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
+        {
+            try { File.Delete(_terminalCompletionSignalPath); }
+            catch (IOException) { }
+        }
         if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
     }
 }
