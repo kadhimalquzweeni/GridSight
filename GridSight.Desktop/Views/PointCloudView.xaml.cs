@@ -25,7 +25,17 @@ public partial class PointCloudView : System.Windows.Controls.UserControl
         try
         {
             PointCloudCanvas.LoadPly(path);
-            PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points loaded  •  {path}";
+            var networkPath = Path.Combine(Path.GetDirectoryName(path)!, "network_model.json");
+            if (File.Exists(networkPath))
+            {
+                PointCloudCanvas.LoadNetworkModel(networkPath);
+                PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points  •  {PointCloudCanvas.NetworkLineCount:N0} network lines loaded";
+            }
+            else
+            {
+                PointCloudCanvas.ClearNetworkModel();
+                PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points loaded  •  No network model found";
+            }
         }
         catch (Exception exception)
         {
@@ -34,6 +44,25 @@ public partial class PointCloudView : System.Windows.Controls.UserControl
     }
 
     private void ResetView_Click(object sender, RoutedEventArgs e) => PointCloudCanvas.ResetView();
+
+    private void OpenNetwork_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open GridSight synthetic network model",
+            Filter = "GridSight network model (*.json)|*.json|All files (*.*)|*.*"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            PointCloudCanvas.LoadNetworkModel(dialog.FileName);
+            PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points  •  {PointCloudCanvas.NetworkLineCount:N0} network lines loaded";
+        }
+        catch (Exception exception)
+        {
+            PointCloudStatusText.Text = "Unable to load network model: " + exception.Message;
+        }
+    }
 
     private void OpenPly_Click(object sender, RoutedEventArgs e)
     {

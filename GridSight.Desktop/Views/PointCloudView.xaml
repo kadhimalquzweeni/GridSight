@@ -13,6 +13,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button Content="Reset view" Width="100" Click="ResetView_Click"/>
                     <Button Content="Open PLY" Width="92" Margin="8,0,0,0" Click="OpenPly_Click"/>
+                    <Button Content="Open network" Width="112" Margin="8,0,0,0" Click="OpenNetwork_Click"/>
                 </StackPanel>
             </DockPanel>
         </Border>

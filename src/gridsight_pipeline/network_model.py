@@ -311,9 +311,30 @@ def analyse_network_clearance(
     summary_path = output / "network_clearance_summary.csv"
     pd.DataFrame(summary_rows).to_csv(summary_path, index=False)
     model_path = output / "network_model.json"
+    viewer_transformer = Transformer.from_crs(metric_crs, source_crs, always_xy=True)
+    viewer_structures = []
+    for item in structures:
+        viewer_x, viewer_y = viewer_transformer.transform(item["x"], item["y"])
+        viewer_structures.append({
+            **item, "x": float(viewer_x), "y": float(viewer_y),
+        })
+    viewer_conductors = []
+    for feature in conductor_features:
+        coordinates = []
+        for x, y, z in feature["geometry"].coords:
+            viewer_x, viewer_y = viewer_transformer.transform(x, y)
+            coordinates.append([float(viewer_x), float(viewer_y), float(z)])
+        viewer_conductors.append({
+            "asset_id": feature["properties"]["asset_id"],
+            "corridor_id": feature["properties"]["corridor_id"],
+            "span_id": feature["properties"]["span_id"],
+            "phase": feature["properties"]["phase"],
+            "coordinates": coordinates,
+        })
     model = {
         "model_type": "synthetic_overhead_network",
-        "coordinate_reference_system": str(metric_crs),
+        "coordinate_reference_system": source_crs,
+        "analysis_coordinate_reference_system": str(metric_crs),
         "source_point_cloud_crs": source_crs,
         "safety_notice": "Illustrative educational model only. Not an engineering or electrical safety assessment.",
         "settings": {
@@ -323,17 +344,8 @@ def analyse_network_clearance(
             "conductor_lateral_offset_metres": conductor_lateral_offset_metres,
             "conductor_sample_spacing_target_metres": 1.0,
         },
-        "structures": structures,
-        "conductors": [
-            {
-                "asset_id": feature["properties"]["asset_id"],
-                "corridor_id": feature["properties"]["corridor_id"],
-                "span_id": feature["properties"]["span_id"],
-                "phase": feature["properties"]["phase"],
-                "coordinates": [list(map(float, coordinate)) for coordinate in feature["geometry"].coords],
-            }
-            for feature in conductor_features
-        ],
+        "structures": viewer_structures,
+        "conductors": viewer_conductors,
     }
     model_path.write_text(json.dumps(model, indent=2), encoding="utf-8")
     LOGGER.info(

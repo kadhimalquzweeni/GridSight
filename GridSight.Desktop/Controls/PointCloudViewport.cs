@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,6 +11,7 @@ public sealed class PointCloudViewport : FrameworkElement
 {
     private const int InteractivePointBudget = 20_000;
     private readonly List<CloudPoint> _points = [];
+    private readonly List<NetworkLine> _networkLines = [];
     private readonly Dictionary<Color, Brush> _brushCache = [];
     private static readonly Brush BackgroundBrush = CreateFrozenBrush(Color.FromRgb(10, 17, 23));
     private static readonly Brush LabelBrush = CreateFrozenBrush(Color.FromRgb(177, 195, 205));
@@ -17,6 +19,13 @@ public sealed class PointCloudViewport : FrameworkElement
     private static readonly Pen AxisXPen = CreateFrozenPen(Color.FromRgb(214, 112, 100), 2);
     private static readonly Pen AxisYPen = CreateFrozenPen(Color.FromRgb(84, 185, 135), 2);
     private static readonly Pen AxisZPen = CreateFrozenPen(Color.FromRgb(100, 160, 220), 2);
+    private static readonly Pen SupportPen = CreateFrozenPen(Color.FromRgb(194, 205, 214), 2.2);
+    private static readonly Pen[] ConductorPens =
+    [
+        CreateFrozenPen(Color.FromRgb(65, 198, 220), 2.0),
+        CreateFrozenPen(Color.FromRgb(242, 190, 78), 2.0),
+        CreateFrozenPen(Color.FromRgb(221, 126, 190), 2.0)
+    ];
     private double _centerX, _centerY, _centerZ, _extent = 1;
     private double _yaw = -0.65, _pitch = 0.55, _zoom = 1;
     private Vector _pan;
@@ -25,6 +34,7 @@ public sealed class PointCloudViewport : FrameworkElement
     private bool _isInteracting;
 
     public int PointCount => _points.Count;
+    public int NetworkLineCount => _networkLines.Count;
     public event EventHandler? ViewChanged;
 
     public PointCloudViewport()
@@ -94,6 +104,57 @@ public sealed class PointCloudViewport : FrameworkElement
         ResetView();
     }
 
+    public void ClearNetworkModel()
+    {
+        _networkLines.Clear();
+        InvalidateVisual();
+    }
+
+    public void LoadNetworkModel(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("The network model JSON file was not found.", path);
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var root = document.RootElement;
+        if (!root.TryGetProperty("model_type", out var modelType) ||
+            modelType.GetString() != "synthetic_overhead_network")
+            throw new InvalidDataException("The file is not a supported GridSight synthetic network model.");
+
+        var lines = new List<NetworkLine>();
+        if (root.TryGetProperty("structures", out var structures) && structures.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var structure in structures.EnumerateArray())
+            {
+                var x = structure.GetProperty("x").GetDouble();
+                var y = structure.GetProperty("y").GetDouble();
+                var baseZ = structure.GetProperty("base_z").GetDouble();
+                var topZ = structure.GetProperty("top_z").GetDouble();
+                lines.Add(new NetworkLine([new CloudCoordinate(x, y, baseZ), new CloudCoordinate(x, y, topZ)], SupportPen));
+            }
+        }
+
+        if (root.TryGetProperty("conductors", out var conductors) && conductors.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var conductor in conductors.EnumerateArray())
+            {
+                var phase = conductor.TryGetProperty("phase", out var phaseValue) ? phaseValue.GetInt32() : 1;
+                var pen = ConductorPens[Math.Clamp(phase - 1, 0, ConductorPens.Length - 1)];
+                var coordinates = new List<CloudCoordinate>();
+                foreach (var coordinate in conductor.GetProperty("coordinates").EnumerateArray())
+                {
+                    if (coordinate.GetArrayLength() != 3)
+                        throw new InvalidDataException("Network conductor coordinates must contain X, Y and Z values.");
+                    coordinates.Add(new CloudCoordinate(
+                        coordinate[0].GetDouble(), coordinate[1].GetDouble(), coordinate[2].GetDouble()));
+                }
+                if (coordinates.Count >= 2) lines.Add(new NetworkLine(coordinates, pen));
+            }
+        }
+
+        _networkLines.Clear();
+        _networkLines.AddRange(lines);
+        InvalidateVisual();
+    }
+
     private static string? ReadAsciiLine(BinaryReader reader)
     {
         var bytes = new List<byte>();
@@ -139,6 +200,17 @@ public sealed class PointCloudViewport : FrameworkElement
             : 1;
         var renderedCount = 0;
 
+        // Network coordinates are exported in the same source CRS as the LAS preview.
+        foreach (var line in _networkLines)
+        {
+            for (var i = 1; i < line.Coordinates.Count; i++)
+            {
+                var a = Project(line.Coordinates[i - 1], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
+                var b = Project(line.Coordinates[i], cosYaw, sinYaw, cosPitch, sinPitch, fit, cx, cy);
+                dc.DrawLine(line.Pen, a, b);
+            }
+        }
+
         // Render a deterministic subset while moving, then restore full detail on release.
         for (var index = 0; index < _points.Count; index += stride)
         {
@@ -168,8 +240,22 @@ public sealed class PointCloudViewport : FrameworkElement
         var detailLabel = stride > 1
             ? $"{renderedCount:N0} preview points while moving  •  {_points.Count:N0} full detail on release"
             : $"{_points.Count:N0} points";
-        DrawLabel(dc, $"{detailLabel}  •  drag: orbit  •  right-drag: pan  •  wheel: zoom", 14, 14);
+        var networkLabel = _networkLines.Count > 0 ? $"  •  {_networkLines.Count:N0} network lines" : string.Empty;
+        DrawLabel(dc, $"{detailLabel}{networkLabel}  •  drag: orbit  •  right-drag: pan  •  wheel: zoom", 14, 14);
         DrawAxis(dc);
+    }
+
+    private Point Project(
+        CloudCoordinate coordinate, double cosYaw, double sinYaw, double cosPitch, double sinPitch,
+        double fit, double cx, double cy)
+    {
+        var x = coordinate.X - _centerX;
+        var y = coordinate.Y - _centerY;
+        var z = coordinate.Z - _centerZ;
+        var rotatedX = x * cosYaw - y * sinYaw;
+        var rotatedY = x * sinYaw + y * cosYaw;
+        var screenY = rotatedY * cosPitch - z * sinPitch;
+        return new Point(cx + rotatedX * fit, cy - screenY * fit);
     }
 
     private Brush GetPointBrush(Color colour)
@@ -274,4 +360,6 @@ public sealed class PointCloudViewport : FrameworkElement
     }
 
     private sealed record CloudPoint(double X, double Y, double Z, Color Colour, byte Classification);
+    private sealed record CloudCoordinate(double X, double Y, double Z);
+    private sealed record NetworkLine(IReadOnlyList<CloudCoordinate> Coordinates, Pen Pen);
 }
