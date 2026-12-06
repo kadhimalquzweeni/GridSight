@@ -17,7 +17,7 @@ public sealed record GridSightDataset(
     int Version,
     long? FeatureCount);
 
-public sealed class DatasetUploadTooLargeException(string message) : InvalidDataException(message);
+public sealed class DatasetUploadTooLargeException(string message) : Exception(message);
 
 /// <summary>
 /// Streams uploaded survey files to managed storage and maintains a durable JSON catalogue.
@@ -207,7 +207,9 @@ public sealed class GridSightDatasetCatalog
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 180
             || fileName is "." or ".."
             || fileName.Contains('/') || fileName.Contains('\\')
-            || fileName.Any(char.IsControl) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            || fileName.EndsWith('.') || fileName.EndsWith(' ')
+            || fileName.Any(char.IsControl) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || fileName.IndexOfAny(new[] { '<', '>', ':', '"', '|', '?', '*' }) >= 0)
             throw new ArgumentException("A simple file name without directory paths is required.", nameof(fileName));
         var extension = Path.GetExtension(fileName);
         var valid = type == "PointCloud"
@@ -228,6 +230,7 @@ public sealed class GridSightDatasetCatalog
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("type", out var type)
+            || type.ValueKind != JsonValueKind.String
             || type.GetString() != "FeatureCollection"
             || !root.TryGetProperty("features", out var features)
             || features.ValueKind != JsonValueKind.Array)
@@ -238,6 +241,7 @@ public sealed class GridSightDatasetCatalog
         {
             if (feature.ValueKind != JsonValueKind.Object
                 || !feature.TryGetProperty("type", out var featureType)
+                || featureType.ValueKind != JsonValueKind.String
                 || featureType.GetString() != "Feature"
                 || !feature.TryGetProperty("geometry", out var geometry)
                 || geometry.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
@@ -251,7 +255,9 @@ public sealed class GridSightDatasetCatalog
     {
         Span<byte> header = stackalloc byte[375];
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Read(header[..227]) != 227 || !header[..4].SequenceEqual("LASF"u8))
+        try { stream.ReadExactly(header[..227]); }
+        catch (EndOfStreamException) { throw new InvalidDataException("The uploaded file does not contain a complete LAS/LAZ header."); }
+        if (!header[..4].SequenceEqual("LASF"u8))
             throw new InvalidDataException("The uploaded file does not contain a valid LAS/LAZ header.");
         var major = header[24];
         var minor = header[25];
@@ -266,14 +272,21 @@ public sealed class GridSightDatasetCatalog
         ulong pointCount = legacyPointCount;
         if (minor >= 4 && headerSize >= 375 && fileLength >= 375)
         {
-            if (stream.Read(header[227..375]) != 148)
-                throw new InvalidDataException("The LAS 1.4 extended header is incomplete.");
+            try { stream.ReadExactly(header[227..375]); }
+            catch (EndOfStreamException) { throw new InvalidDataException("The LAS 1.4 extended header is incomplete."); }
             pointCount = BinaryPrimitives.ReadUInt64LittleEndian(header[247..255]);
         }
         if (pointCount == 0) throw new InvalidDataException("The LAS/LAZ file contains no point records.");
+        if (pointFormat >= 6 && (minor < 4 || headerSize < 375))
+            throw new InvalidDataException("LAS point formats 6–10 require a complete LAS 1.4 header.");
         var extension = Path.GetExtension(fileName);
-        if (extension.Equals(".las", StringComparison.OrdinalIgnoreCase) && (header[104] & 0x80) != 0)
+        var isCompressed = (header[104] & 0x80) != 0;
+        if (extension.Equals(".las", StringComparison.OrdinalIgnoreCase) && isCompressed)
             throw new InvalidDataException("The file header indicates compressed point data; use a .laz extension.");
+        if (extension.Equals(".laz", StringComparison.OrdinalIgnoreCase) && !isCompressed)
+            throw new InvalidDataException("The file header does not indicate LAZ compression; use a .las extension.");
+        if (!isCompressed && pointCount > (ulong)((fileLength - headerSize) / recordLength))
+            throw new InvalidDataException("The LAS file is shorter than its declared point record count.");
         return null;
     }
 }
