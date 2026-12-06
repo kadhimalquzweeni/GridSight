@@ -108,12 +108,6 @@
                         </TabItem>
                     </TabControl>
                 </Border>
-                <Border Grid.Row="1" Background="#0D151B" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
-                            <controls:DatasetExtentViewport x:Name="CoverageViewport"/>
-                        </Border>
-                        <TextBlock Grid.Row="2" Text="Coverage extents only. Overlays are shown only for matching coordinate reference systems." Foreground="{StaticResource MutedBrush}" FontSize="9" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                    </Grid>
-                </Border>
                 <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                     <TabControl>
                         <TabItem Header="Dataset details">
