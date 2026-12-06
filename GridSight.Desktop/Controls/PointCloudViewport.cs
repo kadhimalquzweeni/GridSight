@@ -469,7 +469,7 @@ public sealed class PointCloudViewport : FrameworkElement
 
             if (asset.AssetId == _selectedAssetId)
             {
-                if (asset.AssetType == "vegetation_observation")
+                if (asset.AssetType is "vegetation_observation" or "vegetation_change")
                     dc.DrawEllipse(null, SelectedPen, Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy), 8, 8);
                 else
                     for (var i = 1; i < asset.Coordinates.Count; i++)
@@ -514,7 +514,7 @@ public sealed class PointCloudViewport : FrameworkElement
         foreach (var asset in _assets)
         {
             if (!IsLayerVisible(asset.AssetType)) continue;
-            if (asset.AssetType == "vegetation_observation")
+            if (asset.AssetType is "vegetation_observation" or "vegetation_change")
             {
                 var position = Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy);
                 var distance = (position - screenPoint).Length;
