@@ -26,7 +26,7 @@ from gridsight_pipeline.pipeline import CORRIDOR_GEOMETRY_TYPES, _load_vector_da
 LOGGER = logging.getLogger(__name__)
 NODATA = -9999.0
 MAX_RASTER_CELLS = 2_000_000
-VIEWER_GRID_LIMIT = 80
+VIEWER_GRID_LIMIT = 48
 
 
 def _line_parts(geometry: Any) -> list[LineString]:
