@@ -383,6 +383,6 @@ Raster resolution and horizontal interpolation distances are expressed in metres
 
 ## Milestone 21: Background job scheduling foundation
 
-GridSight.Core includes a bounded in-process job scheduler with configurable concurrency, a bounded waiting queue, queued/running/succeeded/failed/cancelled states, progress-stage notifications, cancellation, retry-as-new-job, and output-directory reservations. The desktop processing console now streams Python output and estimates pipeline stages while the current analysis is running. See [Background job scheduling](docs/BACKGROUND-JOBS.md) for the scheduler execution contract and current durability boundary.
+GridSight.Core includes a bounded in-process job scheduler with configurable concurrency, a bounded waiting queue, queued/running/succeeded/failed/cancelled states, progress-stage notifications, cancellation, retry-as-new-job, and output-directory reservations. The desktop analysis workspace uses the scheduler, displays the job queue, supports cancellation, and streams Python output with estimated processing stages. See [Background job scheduling](docs/BACKGROUND-JOBS.md) for the scheduler execution contract and current durability boundary.
 
-The scheduler is an in-memory lifecycle component; queued jobs are not recovered after a forced process termination yet. Durable job persistence, desktop queue management, and restart reconciliation remain follow-up work.
+The scheduler is an in-memory lifecycle component; queued jobs are not recovered after a forced process termination yet. Durable job persistence and restart reconciliation remain follow-up work. The desktop UI exposes cancellation; retry is currently available through the Core API rather than a dedicated button.
