@@ -7,7 +7,8 @@ namespace GridSight.Desktop.Views;
 public partial class MapView : System.Windows.Controls.UserControl
 {
     private const string CorridorLayerName = "Corridor";
-    private const string ObservationLayerName = "Observations";\n    private const string WorkPlanLayerName = "Vegetation work plan";
+    private const string ObservationLayerName = "Observations";
+    private const string WorkPlanLayerName = "Vegetation work plan";
 
     public MapView()
     {
@@ -118,11 +119,14 @@ public partial class MapView : System.Windows.Controls.UserControl
     private void UpdateLayerButtons()
     {
         var corridorVisible = MapCanvas.IsLayerVisible(CorridorLayerName);
-        var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);\n        var workPlanVisible = MapCanvas.IsLayerVisible(WorkPlanLayerName);
+        var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);
+        var workPlanVisible = MapCanvas.IsLayerVisible(WorkPlanLayerName);
         CorridorLayerButton.Content = (corridorVisible ? "●" : "○") + "  Corridor";
         CorridorLayerButton.Opacity = corridorVisible ? 1d : 0.55d;
         ObservationLayerButton.Content = (observationsVisible ? "●" : "○") + "  Observations";
-        ObservationLayerButton.Opacity = observationsVisible ? 1d : 0.55d;\n        WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";\n        WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
+        ObservationLayerButton.Opacity = observationsVisible ? 1d : 0.55d;
+        WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";
+        WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
     }
 
     private void CorridorLayerButton_Click(object sender, RoutedEventArgs e)
@@ -137,7 +141,13 @@ public partial class MapView : System.Windows.Controls.UserControl
         UpdateLayerButtons();
     }
 
-    private void WorkPlanLayerButton_Click(object sender, RoutedEventArgs e)\n    {\n        MapCanvas.SetLayerVisibility(WorkPlanLayerName, !MapCanvas.IsLayerVisible(WorkPlanLayerName));\n        UpdateLayerButtons();\n    }\n\n    private void FitButton_Click(object sender, RoutedEventArgs e) => MapCanvas.FitToData();
+    private void WorkPlanLayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        MapCanvas.SetLayerVisibility(WorkPlanLayerName, !MapCanvas.IsLayerVisible(WorkPlanLayerName));
+        UpdateLayerButtons();
+    }
+
+    private void FitButton_Click(object sender, RoutedEventArgs e) => MapCanvas.FitToData();
     private void ZoomInButton_Click(object sender, RoutedEventArgs e) => MapCanvas.ZoomIn();
     private void ZoomOutButton_Click(object sender, RoutedEventArgs e) => MapCanvas.ZoomOut();
 }
