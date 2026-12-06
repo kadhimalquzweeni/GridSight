@@ -6,10 +6,15 @@ using System.Windows.Media;
 
 namespace GridSight.Desktop.Controls;
 
-public sealed record MapFeatureSelection(
-    string LayerName,
-    string GeometryType,
-    IReadOnlyDictionary<string, string> Properties);
+public sealed class MapFeatureSelectionEventArgs(
+    string layerName,
+    string geometryType,
+    IReadOnlyDictionary<string, string> properties) : EventArgs
+{
+    public string LayerName { get; } = layerName;
+    public string GeometryType { get; } = geometryType;
+    public IReadOnlyDictionary<string, string> Properties { get; } = properties;
+}
 
 public sealed class MapViewport : FrameworkElement
 {
@@ -24,7 +29,7 @@ public sealed class MapViewport : FrameworkElement
     private Point _mouseDownPosition;
     private bool _dragged;
 
-    public event EventHandler<MapFeatureSelection?>? FeatureSelected;
+    public event EventHandler<MapFeatureSelectionEventArgs?>? FeatureSelected;
 
     public int FeatureCount => _layers.Sum(layer => layer.Features.Count);
 
@@ -111,7 +116,7 @@ public sealed class MapViewport : FrameworkElement
         if (!featureElement.TryGetProperty("geometry", out var geometry) ||
             geometry.ValueKind != JsonValueKind.Object ||
             !geometry.TryGetProperty("type", out var typeElement) ||
-            !typeElement.TryGetProperty("coordinates", out var coordinates))
+            !geometry.TryGetProperty("coordinates", out var coordinates))
             return;
 
         var type = typeElement.GetString() ?? "Unknown";
@@ -122,7 +127,7 @@ public sealed class MapViewport : FrameworkElement
         var properties = featureElement.TryGetProperty("properties", out var propertiesElement) &&
                          propertiesElement.ValueKind == JsonValueKind.Object
             ? propertiesElement.Clone()
-            : JsonDocument.Parse("{}").RootElement.Clone();
+            : System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string>());
 
         target.Add(new MapFeature(type, coordinates.Clone(), properties, projectedPoints));
     }
@@ -435,7 +440,7 @@ public sealed class MapViewport : FrameworkElement
         InvalidateVisual();
         FeatureSelected?.Invoke(this, selected is null || selectedLayer is null
             ? null
-            : new MapFeatureSelection(selectedLayer, selected.GeometryType, ReadProperties(selected.Properties)));
+            : new MapFeatureSelectionEventArgs(selectedLayer, selected.GeometryType, ReadProperties(selected.Properties)));
     }
 
     private static IReadOnlyDictionary<string, string> ReadProperties(JsonElement properties)
