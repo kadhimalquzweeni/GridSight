@@ -37,6 +37,20 @@ public sealed class GridSightDatasetApiClient : IDisposable
         return await response.Content.ReadFromJsonAsync<List<DatasetDto>>(JsonOptions, token) ?? [];
     }
 
+    public async Task DownloadDatasetAsync(Guid id, string destinationPath, CancellationToken token = default)
+    {
+        var fullPath = Path.GetFullPath(destinationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using var response = await _http.GetAsync($"api/v1/datasets/{id}/content",
+            HttpCompletionOption.ResponseHeadersRead, token);
+        await EnsureSuccessAsync(response, token);
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, 1024 * 1024, token);
+        await destination.FlushAsync(token);
+    }
+
     public async Task<DatasetPreviewDto> GetPreviewAsync(Guid id, CancellationToken token = default)
     {
         using var response = await _http.GetAsync($"api/v1/datasets/{id}/preview", token);
