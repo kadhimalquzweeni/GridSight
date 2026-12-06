@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\\GridSight.Core\\GridSight.Core.csproj" />
+    <ProjectReference Include="../GridSight.Core/GridSight.Core.csproj" />
   </ItemGroup>
 </Project>
