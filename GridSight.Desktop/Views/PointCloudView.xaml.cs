@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Globalization;
 using System.IO;
+using Path = System.IO.Path;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
