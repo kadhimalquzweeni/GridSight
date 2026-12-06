@@ -231,7 +231,7 @@ python -m gridsight_pipeline --corridor sample-data/corridor.geojson --point-clo
 
 ```powershell
 python -m pytest
-dotnet test GridSight.sln
+dotnet test GridSight.slnx
 ```
 
 Prefect-specific tests are skipped when Prefect is not installed. PDAL/Open3D integration tests are skipped when their respective optional libraries are unavailable. To install the Python test and Prefect dependencies:
@@ -243,6 +243,11 @@ python -m pip install -e ".[dev,orchestration,open3d]"
 PDAL integration tests run in an environment where the PDAL native library and Python bindings are installed.
 
 To run the PostGIS integration test locally, start Docker Compose and set `GRIDSIGHT_POSTGRES_CONNECTION_STRING` before running `dotnet test`. Without that variable the integration test exits without attempting a database connection; CI always supplies it.
+
+
+## Milestone 22: Durable job persistence and crash recovery
+
+Analysis jobs are now stored in the configured database rather than only in memory. SQLite and PostgreSQL both persist the complete job configuration, identifiers, timestamps, lifecycle state, progress checkpoints and errors. On startup, queued jobs are restored automatically; jobs that were running when the application stopped are marked failed/interrupted in both the job queue and analysis history. Interrupted work is not silently re-executed: the user chooses Retry, which creates a new job and a dedicated retry output directory to protect partial outputs from the earlier attempt. The desktop app enforces one active instance per Windows session. This is durable local job management, not a distributed worker system or a resumable Python process.
 
 ## Project layout
 
@@ -320,7 +325,7 @@ Survey dates must be valid ISO dates and the current survey must be later than t
 9. Static corridor maps and self-contained HTML reports.
 10. Expanded validation, reliability and performance improvements.
 11. Optional Prefect task and flow orchestration for repeatable local analysis workflows.
-12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.\n16. Repeat-survey vegetation change detection and growth summaries.
+12. Optional PDAL point-cloud statistics and Open3D visual inspection/export.\n13. WPF desktop GIS workspace with dashboard, analysis controls, run history and interactive vector map viewer.\n14. Native WPF 3D point-cloud viewer with classification-coloured PLY previews.\n15. Synthetic electrical network assets and illustrative 3D vegetation-to-conductor proximity analysis.\n16. Repeat-survey vegetation change detection and growth summaries.\n17. Persistent job management with startup recovery, interrupted-run reconciliation and isolated retries.
 
 
 ## Milestone 13: Windows desktop GIS workspace
@@ -385,4 +390,4 @@ Raster resolution and horizontal interpolation distances are expressed in metres
 
 GridSight.Core includes a bounded in-process job scheduler with configurable concurrency, a bounded waiting queue, queued/running/succeeded/failed/cancelled states, progress-stage notifications, cancellation, retry-as-new-job, and output-directory reservations. The desktop analysis workspace uses the scheduler, displays the job queue, supports cancellation, and streams Python output with estimated processing stages. See [Background job scheduling](docs/BACKGROUND-JOBS.md) for the scheduler execution contract and current durability boundary.
 
-The scheduler is an in-memory lifecycle component; queued jobs are not recovered after a forced process termination yet. Durable job persistence and restart reconciliation remain follow-up work. The desktop UI exposes cancellation and retry for failed/cancelled jobs.
+The queue persists job options, timestamps, status, progress checkpoints and errors in the configured SQLite or PostgreSQL database. At startup, queued jobs are restored automatically; jobs left running are marked interrupted in both job and analysis history and can be retried manually. Retries use a new output directory so partial results from the interrupted attempt are preserved. The desktop application enforces a single active instance on the local Windows session. See [Background job scheduling](docs/BACKGROUND-JOBS.md) for recovery behaviour and its single-worker boundary.
