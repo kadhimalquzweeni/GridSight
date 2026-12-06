@@ -472,7 +472,7 @@ public partial class MainWindow : Window
             "    if ([System.IO.File]::Exists($global:GridSightCompletionSignalPath)) {" + Environment.NewLine +
             "        [System.IO.File]::WriteAllText($global:GridSightCompletionSignalPath, 'complete')" + Environment.NewLine +
             "    }" + Environment.NewLine +
-            '    "PS $($executionContext.SessionState.Path.CurrentLocation)> "' + Environment.NewLine +
+            "    \"PS $($executionContext.SessionState.Path.CurrentLocation)> \"" + Environment.NewLine +
             "}";
         var encodedStartupScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(startupScript));
 
