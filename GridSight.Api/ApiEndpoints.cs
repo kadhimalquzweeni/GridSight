@@ -162,10 +162,11 @@ public static class ApiEndpoints
                 var count = await spatialRepository.CountFeaturesIntersectingAsync(runId, geometry, request.ArtifactFileName, context.RequestAborted);
                 var features = await spatialRepository.GetFeaturesGeoJsonAsync(
                     runId, request.ArtifactFileName, geometry, request.Limit, context.RequestAborted);
+                using var featureDocument = JsonDocument.Parse(features);
                 return Results.Ok(new
                 {
                     count,
-                    featureCollection = JsonDocument.Parse(features).RootElement.Clone()
+                    featureCollection = featureDocument.RootElement.Clone()
                 });
             }
             catch (JsonException exception)
