@@ -4,7 +4,7 @@ import laspy
 import numpy as np
 import pandas as pd
 import pytest
-from pyproj import Transformer
+from pyproj import CRS, Transformer
 
 from gridsight_pipeline.network_model import analyse_network_clearance
 
@@ -21,7 +21,7 @@ def _write_test_inputs(tmp_path):
     transformer = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
     x, y = transformer.transform([-1.075, -1.075, -1.075], [53.96005, 53.96006, 53.96007])
     header = laspy.LasHeader(point_format=3, version="1.2")
-    header.add_crs("EPSG:32630")
+    header.add_crs(CRS.from_epsg(32630))
     header.scales = np.array([0.001, 0.001, 0.001])
     header.offsets = np.array([min(x), min(y), 0.0])
     cloud = laspy.LasData(header)
