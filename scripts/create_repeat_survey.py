@@ -31,7 +31,7 @@ def create_repeat_survey(baseline_path, output_path, *, seed=84, growth_fraction
         additions.x = np.asarray(additions.x) + rng.normal(0, 0.45, new_count)
         additions.y = np.asarray(additions.y) + rng.normal(0, 0.45, new_count)
         additions.z = np.asarray(additions.z) + rng.uniform(0.8, 2.0, new_count)
-        current.points.extend(additions.points)
+        current = laspy.concatenate([current, additions])
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     current.write(destination)
