@@ -61,7 +61,9 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         var baseline = string.IsNullOrWhiteSpace(request.BaselinePointCloudPath)
             ? null : ResolveInputFile(request.BaselinePointCloudPath, ".las", ".laz");
 
-        var python = Path.Combine(_repositoryRoot!, ".venv", "Scripts", "python.exe");
+        var python = OperatingSystem.IsWindows()
+            ? Path.Combine(_repositoryRoot!, ".venv", "Scripts", "python.exe")
+            : Path.Combine(_repositoryRoot!, ".venv", "bin", "python");
         if (!File.Exists(python)) python = _configuration!.Job.PythonExecutable;
         var options = new GridSightJobOptions
         {
