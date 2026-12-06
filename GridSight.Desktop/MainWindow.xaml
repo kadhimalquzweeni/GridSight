@@ -41,6 +41,7 @@
                 <StackPanel Margin="12,0">
                     <TextBlock Text="WORKSPACE" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
                     <Button x:Name="DashboardNavButton" Content="▦   Overview" Style="{StaticResource NavButton}" Click="DashboardNavButton_Click"/>
+                    <Button x:Name="MapNavButton" Content="⌖   Interactive map" Style="{StaticResource NavButton}" Click="MapNavButton_Click"/>
                     <Button x:Name="AnalysisNavButton" Content="＋   New analysis" Style="{StaticResource NavButton}" Click="AnalysisNavButton_Click"/>
                     <Button x:Name="HistoryNavButton" Content="◷   Analysis history" Style="{StaticResource NavButton}" Click="HistoryNavButton_Click"/>
                     <Button x:Name="TerminalNavButton" Content="⌘   PowerShell" Style="{StaticResource NavButton}" Click="TerminalNavButton_Click"/>
@@ -68,6 +69,7 @@
 
             <Grid Grid.Row="1">
                 <views:DashboardView x:Name="DashboardView" Visibility="Visible"/>
+                <views:MapView x:Name="MapView" Visibility="Collapsed"/>
                 <views:AnalysisView x:Name="AnalysisView" Visibility="Collapsed"/>
                 <views:TerminalView x:Name="TerminalView" Visibility="Collapsed"/>
                 <views:HistoryView x:Name="HistoryView" Visibility="Collapsed"/>
