@@ -139,7 +139,7 @@ For LiDAR analysis, supply pointCloudDatasetId instead of vegetationDatasetId. F
 
 ## Dataset spatial intelligence
 
-Dataset list and detail responses now include `spatialMetadata` when a spatial extent can be extracted. Use optional `datasetType` and `name` query parameters to filter the dataset browser:
+Dataset list and detail responses now include `spatialMetadata` when a spatial extent can be extracted. Existing catalogue records are re-inspected at API startup and their spatial metadata is backfilled from source files where available; missing or invalid files do not block catalogue startup. Use optional `datasetType` and `name` query parameters to filter the dataset browser:
 
 ~~~powershell
 Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/datasets?datasetType=PointCloud&name=North" -Headers $headers
