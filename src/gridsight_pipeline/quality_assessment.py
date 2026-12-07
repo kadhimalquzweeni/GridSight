@@ -404,6 +404,18 @@ def assess_survey_quality(
                 tuple(vegetation_classes), collect_ground_grid=True,
             )
             baseline_cells = _cell_means(baseline["ground_cells"])
+            baseline_valid_ratio = baseline["valid_projected_points"] / max(1, baseline["points_read"])
+            baseline_classification_ratio = baseline["classified_points"] / max(1, baseline["points_read"])
+            if baseline_valid_ratio < 0.999:
+                warnings.append(
+                    f"Baseline survey has {baseline['points_read'] - baseline['valid_projected_points']} invalid or untransformable point records"
+                )
+            if baseline_classification_ratio < 0.8:
+                warnings.append(
+                    f"Baseline survey has {baseline['unclassified_points']} unclassified point records"
+                )
+            if baseline["ground_points_in_corridor_buffer"] == 0:
+                warnings.append("Baseline survey has no ground-class returns inside the corridor buffer")
             shared = set(current_ground_cells) & set(baseline_cells)
             union = set(current_ground_cells) | set(baseline_cells)
             overlap_ratio = len(shared) / len(union) if union else 0.0
@@ -421,6 +433,13 @@ def assess_survey_quality(
             baseline_alignment = {
                 "status": "Assessed" if len(shared) else "Insufficient overlap",
                 "baseline_file": Path(baseline_point_cloud_path).name,
+                "baseline_horizontal_crs": str(baseline["source_crs"]),
+                "current_horizontal_crs": str(current["source_crs"]),
+                "horizontal_crs_equivalent": bool(baseline["source_crs"].equals(current["source_crs"])),
+                "baseline_points_read": baseline["points_read"],
+                "baseline_valid_coordinate_ratio": round(baseline_valid_ratio, 6),
+                "baseline_classification_completeness_ratio": round(baseline_classification_ratio, 6),
+                "baseline_ground_points_in_corridor_buffer": baseline["ground_points_in_corridor_buffer"],
                 "shared_ground_grid_cells": len(shared),
                 "baseline_ground_grid_cells": len(baseline_cells),
                 "current_ground_grid_cells": len(current_ground_cells),
