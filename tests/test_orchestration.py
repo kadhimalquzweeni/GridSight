@@ -127,6 +127,7 @@ def test_prefect_quality_task_runs_after_lidar_analysis_and_adds_report_tables(t
     assert quality["data_quality_score"] > 0
     assert (output / "survey_quality_summary.json").is_file()
     html = (output / "report.html").read_text(encoding="utf-8")
+    assert "survey_quality_overview.csv" in html
     assert "survey_quality_components.csv" in html
     assert "survey_quality_by_corridor.csv" in html
     assert report["report_path"].endswith("report.html")
