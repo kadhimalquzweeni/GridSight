@@ -112,7 +112,7 @@ def test_survey_quality_writes_components_and_enriches_work_plan(tmp_path):
     assert result["data_confidence_band"] in {
         "Higher data completeness", "Moderate data completeness", "Lower data completeness"
     }
-    for key in ("summary_json_path", "corridor_csv_path", "components_csv_path"):
+    for key in ("summary_json_path", "corridor_csv_path", "components_csv_path", "overview_csv_path"):
         assert result[key].is_file()
 
     summary = json.loads(result["summary_json_path"].read_text(encoding="utf-8"))
@@ -123,6 +123,8 @@ def test_survey_quality_writes_components_and_enriches_work_plan(tmp_path):
     assert summary["survey"]["ground_reference_coverage_ratio"] == pytest.approx(0.9)
     assert summary["survey"]["vertical_reference_confirmed_by_user"] is True
     assert len(summary["score_components"]) == 6
+    overview = pd.read_csv(result["overview_csv_path"])
+    assert overview.loc[0, "data_quality_score"] == pytest.approx(result["data_quality_score"])
 
     work = pd.read_csv(output / "vegetation_work_plan.csv")
     assert work.loc[0, "data_quality_score"] == pytest.approx(result["data_quality_score"])
