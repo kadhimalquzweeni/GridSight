@@ -130,6 +130,7 @@ def survey_quality_task(
         "summary_json_path": str(result["summary_json_path"]),
         "corridor_csv_path": str(result["corridor_csv_path"]),
         "components_csv_path": str(result["components_csv_path"]),
+        "overview_csv_path": str(result["overview_csv_path"]),
         "data_quality_score": result["data_quality_score"],
         "data_confidence_band": result["data_confidence_band"],
         "warning_count": result["warning_count"],
@@ -149,7 +150,7 @@ def generate_report_task(
     if corridor_summary_path:
         summary_paths.append(corridor_summary_path)
     if quality_result:
-        summary_paths.extend([quality_result["components_csv_path"], quality_result["corridor_csv_path"]])
+        summary_paths.extend([quality_result["overview_csv_path"], quality_result["components_csv_path"], quality_result["corridor_csv_path"]])
 
     map_path, report_path = generate_visual_report(
         corridor_path,
