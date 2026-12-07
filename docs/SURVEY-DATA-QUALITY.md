@@ -7,6 +7,7 @@ GridSight now evaluates the completeness and consistency of LiDAR survey inputs 
 | File | Purpose |
 |---|---|
 | survey_quality_summary.json | Overall score, survey metadata, coverage metrics, repeat-survey comparison and warnings |
+| survey_quality_overview.csv | One-row overview with the overall score, band, warning count and headline completeness metrics |
 | survey_quality_components.csv | Transparent score breakdown and evidence for each component |
 | survey_quality_by_corridor.csv | Corridor-specific ground-reference coverage, score, band and warnings |
 | vegetation_work_plan.csv | Work items enriched with data-quality score, band and warnings |
