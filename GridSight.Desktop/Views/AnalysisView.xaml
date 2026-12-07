@@ -69,7 +69,7 @@
                                         <TextBox x:Name="OutputDirectoryBox" Text="output"/>
                                     </StackPanel>
                                 </Grid>
-                                <CheckBox x:Name="ConfirmVerticalReferenceCheckBox" Content="I confirm the LiDAR Z units and vertical datum are known and compatible with the analysis. For repeat surveys, both surveys use the same vertical reference." IsChecked="False" Visibility="Collapsed" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                                <CheckBox x:Name="ConfirmVerticalReferenceCheckBox" IsChecked="False" Visibility="Collapsed" Margin="0,14,0,0"><TextBlock Text="I confirm the LiDAR Z units and vertical datum are known and compatible with the analysis. For repeat surveys, both surveys use the same vertical reference." TextWrapping="Wrap"/></CheckBox>
                                 <TextBlock Text="Leave this unchecked if the source vertical reference has not been verified. The quality report will flag the uncertainty." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                 <TextBlock Text="The Python pipeline validates and projects input data before running the spatial analysis. LiDAR height estimates retain source Z units." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,15,0,0"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
