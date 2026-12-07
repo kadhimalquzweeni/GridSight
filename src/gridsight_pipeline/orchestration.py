@@ -101,17 +101,55 @@ def visualize_open3d_task(preview_path: str) -> None:
     visualize_open3d_preview(preview_path)
 
 
+@task(name="Assess LiDAR survey data quality", persist_result=False)
+def survey_quality_task(
+    corridor_path: str,
+    point_cloud_path: str,
+    output_dir: str,
+    buffer_meters: float,
+    grid_cell_size_metres: float,
+    chunk_size: int,
+    ground_class: int,
+    vegetation_classes: list[int],
+    confirm_vertical_reference: bool,
+    alignment_threshold_source_units: float,
+) -> dict[str, Any]:
+    from gridsight_pipeline.quality_assessment import assess_survey_quality
+
+    result = assess_survey_quality(
+        corridor_path, point_cloud_path, output_dir,
+        buffer_metres=buffer_meters,
+        grid_cell_size_metres=grid_cell_size_metres,
+        chunk_size=chunk_size,
+        ground_class=ground_class,
+        vegetation_classes=tuple(vegetation_classes),
+        confirm_vertical_reference=confirm_vertical_reference,
+        alignment_threshold_source_units=alignment_threshold_source_units,
+    )
+    return {
+        "summary_json_path": str(result["summary_json_path"]),
+        "corridor_csv_path": str(result["corridor_csv_path"]),
+        "components_csv_path": str(result["components_csv_path"]),
+        "data_quality_score": result["data_quality_score"],
+        "data_confidence_band": result["data_confidence_band"],
+        "warning_count": result["warning_count"],
+    }
+
+
 @task(name="Generate GridSight visual report", persist_result=False)
 def generate_report_task(
     corridor_path: str,
     output_dir: str,
     analysis_result: dict[str, Any],
+    quality_result: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Generate the map and HTML report for the current analysis run."""
     summary_paths = [analysis_result["summary_path"]]
     corridor_summary_path = analysis_result.get("corridor_summary_path")
     if corridor_summary_path:
         summary_paths.append(corridor_summary_path)
+    if quality_result:
+        summary_paths.extend([quality_result["components_csv_path"], quality_result["corridor_csv_path"]])
 
     map_path, report_path = generate_visual_report(
         corridor_path,
@@ -138,6 +176,9 @@ def run_corridor_analysis(
     visualize_point_cloud: bool = False,
     preview_max_points: int = 250_000,
     preview_voxel_size: float = 0.0,
+    confirm_vertical_reference: bool = False,
+    quality_grid_cell_size_metres: float = 10.0,
+    alignment_threshold_source_units: float = 0.5,
 ) -> dict[str, Any]:
     """Orchestrate analysis, optional point-cloud tools and the visual report.
 
@@ -167,6 +208,14 @@ def run_corridor_analysis(
     )
 
     result: dict[str, Any] = dict(analysis_result)
+    quality_result = None
+    if point_cloud_path is not None:
+        quality_result = survey_quality_task(
+            corridor_path, point_cloud_path, output_dir, buffer_meters,
+            quality_grid_cell_size_metres, chunk_size, ground_class, classes,
+            confirm_vertical_reference, alignment_threshold_source_units,
+        )
+        result.update(quality_result)
     if point_cloud_path is not None and pdal_summary:
         result["pdal_summary_path"] = pdal_summary_task(point_cloud_path, output_dir)
     if point_cloud_path is not None and (open3d_preview or visualize_point_cloud):
@@ -185,6 +234,7 @@ def run_corridor_analysis(
         corridor_path=corridor_path,
         output_dir=output_dir,
         analysis_result=analysis_result,
+        quality_result=quality_result,
     )
     result.update(report_result)
     LOGGER.info(
