@@ -354,7 +354,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if corridor_summary.is_file():
             summary_paths.append(corridor_summary)
         if args.point_cloud:
-            for quality_name in ("survey_quality_components.csv", "survey_quality_by_corridor.csv"):
+            for quality_name in ("survey_quality_overview.csv", "survey_quality_components.csv", "survey_quality_by_corridor.csv"):
                 quality_path = Path(args.output) / quality_name
                 if quality_path.is_file():
                     summary_paths.append(quality_path)
