@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import math
 import sys
 from pathlib import Path
 from collections.abc import Sequence
@@ -107,6 +108,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     uses_point_cloud_tools = (
         args.pdal_summary or args.open3d_preview or args.visualize_point_cloud
     )
+    if not math.isfinite(args.quality_grid_cell_size_metres) or args.quality_grid_cell_size_metres <= 0:
+        build_parser().error("--quality-grid-cell-size-metres must be a finite number greater than zero")
+    if not math.isfinite(args.alignment_threshold_source_units) or args.alignment_threshold_source_units <= 0:
+        build_parser().error("--alignment-threshold-source-units must be a finite number greater than zero")
     if args.baseline_point_cloud and not args.point_cloud:
         build_parser().error("--baseline-point-cloud requires --point-cloud as the current survey")
     if args.baseline_point_cloud and (not args.baseline_survey_date or not args.survey_date):
