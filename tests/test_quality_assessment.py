@@ -166,6 +166,8 @@ def test_repeat_survey_alignment_requires_explicit_vertical_compatibility(tmp_pa
     alignment = confirmed["baseline_alignment"]
     assert alignment["status"] == "Assessed"
     assert alignment["shared_ground_grid_cells"] > 0
+    assert alignment["horizontal_crs_equivalent"] is True
+    assert alignment["baseline_valid_coordinate_ratio"] == pytest.approx(1.0)
     assert alignment["median_absolute_ground_difference_source_units"] == pytest.approx(0.2, abs=0.01)
 
 
