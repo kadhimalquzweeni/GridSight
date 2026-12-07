@@ -151,6 +151,7 @@ def test_repeat_survey_alignment_requires_explicit_vertical_compatibility(tmp_pa
         "points_with_ground_reference": 20,
         "ground_reference_missing_points": 0,
     }]).to_csv(output / "corridor_lidar_summary.csv", index=False)
+    (output / "span_clearance_observations.csv").write_text("\\n", encoding="utf-8")
 
     unconfirmed = assess_survey_quality(
         corridor, current, output, baseline_point_cloud_path=baseline,
