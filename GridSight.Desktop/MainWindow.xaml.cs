@@ -703,6 +703,7 @@ public partial class MainWindow : Window
         if (AnalysisView.VegetationLabel is null || AnalysisView.InputPathBox is null) return;
         var lidar = AnalysisView.InputTypeCombo.SelectedIndex == 1;
         AnalysisView.RepeatSurveyPanel.Visibility = lidar ? Visibility.Visible : Visibility.Collapsed;
+        AnalysisView.ConfirmVerticalReferenceCheckBox.Visibility = lidar ? Visibility.Visible : Visibility.Collapsed;
         AnalysisView.VegetationLabel.Text = lidar ? "LiDAR point cloud (LAS / LAZ)" : "Vegetation dataset (GeoJSON)";
         if (lidar && AnalysisView.InputPathBox.Text.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase)) AnalysisView.InputPathBox.Text = string.Empty;
         if (!lidar && (AnalysisView.InputPathBox.Text.EndsWith(".las", StringComparison.OrdinalIgnoreCase) || AnalysisView.InputPathBox.Text.EndsWith(".laz", StringComparison.OrdinalIgnoreCase))) AnalysisView.InputPathBox.Text = string.Empty;
