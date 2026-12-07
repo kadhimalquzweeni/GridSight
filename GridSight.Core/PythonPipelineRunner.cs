@@ -98,6 +98,8 @@ public sealed class PythonPipelineRunner(string workingDirectory)
             startInfo.ArgumentList.Add("--desktop-preview");
             startInfo.ArgumentList.Add("--network-model");
             startInfo.ArgumentList.Add("--terrain-model");
+            if (options.ConfirmVerticalReference)
+                startInfo.ArgumentList.Add("--confirm-vertical-reference");
             startInfo.ArgumentList.Add("--vegetation-classes");
             foreach (var classification in options.VegetationClasses)
                 startInfo.ArgumentList.Add(classification.ToString(CultureInfo.InvariantCulture));
