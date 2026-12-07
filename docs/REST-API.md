@@ -220,7 +220,7 @@ $job = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/jobs" -
 $job
 ```
 
-For vector analysis, supply `vegetationPath` instead of `pointCloudPath`. Do not supply both. Repeat-survey options are `baselinePointCloudPath`, `baselineSurveyDate`, `surveyDate`, `changeCellSizeMetres` and `changeHeightThresholdSourceUnits`. Repeat-survey submissions must set `confirmVerticalReferenceCompatibility = true` after verifying both surveys use compatible vertical units and datum. LiDAR runs now also return `survey_quality_summary.json`, `survey_quality_components.csv` and `survey_quality_by_corridor.csv`; quality fields and warnings are added to the vegetation work-plan outputs when network modelling is enabled.
+For vector analysis, supply `vegetationPath` instead of `pointCloudPath`. Do not supply both. Repeat-survey options are `baselinePointCloudPath`, `baselineSurveyDate`, `surveyDate`, `changeCellSizeMetres` and `changeHeightThresholdSourceUnits`. Repeat-survey submissions must set `confirmVerticalReferenceCompatibility = true` after verifying both surveys use compatible vertical units and datum. LiDAR runs now also return `survey_quality_summary.json`, `survey_quality_overview.csv`, `survey_quality_components.csv` and `survey_quality_by_corridor.csv`; quality fields and warnings are added to the vegetation work-plan outputs when network modelling is enabled.
 
 Poll progress. Once execution has started, the job detail response also includes the associated `runId`, which can be used with the run and artifact endpoints:
 
