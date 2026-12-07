@@ -57,7 +57,7 @@ def _scan_survey(
     ground_cells: dict[tuple[int, int], list[float]] = {}
     source_crs: CRS | None = None
     horizontal_units = "Unspecified"
-    horizontal_unit_to_metres: float | None = None
+    horizontal_unit_to_si_factor: float | None = None
     header_point_count = 0
     header_bounds_finite = False
     header_scales_valid = False
@@ -76,7 +76,7 @@ def _scan_survey(
         axes = source_crs.axis_info
         if axes:
             horizontal_units = axes[0].unit_name or "Unspecified"
-            horizontal_unit_to_metres = axes[0].unit_conversion_factor
+            horizontal_unit_to_si_factor = axes[0].unit_conversion_factor
         if len(axes) > 1 and axes[1].unit_name:
             horizontal_units = f"{axes[0].unit_name} / {axes[1].unit_name}"
         try:
@@ -161,7 +161,7 @@ def _scan_survey(
         "vegetation_points_in_corridor_buffer": vegetation_points_in_buffer,
         "source_crs": source_crs,
         "horizontal_units": horizontal_units,
-        "horizontal_unit_to_metres": horizontal_unit_to_metres,
+        "horizontal_unit_to_si_factor": horizontal_unit_to_si_factor,
         "header_bounds_finite": header_bounds_finite,
         "header_scales_valid": header_scales_valid,
         "ground_cells": ground_cells,
@@ -386,7 +386,7 @@ def assess_survey_quality(
         warnings.append(f"Only {ground_reference_coverage:.1%} of matched vegetation observations have a nearby ground reference")
     if not confirm_vertical_reference:
         warnings.append("Vertical units and datum have not been confirmed by the data provider")
-    if current["horizontal_unit_to_metres"] is None:
+    if current["horizontal_unit_to_si_factor"] is None:
         warnings.append("Horizontal source coordinate units could not be determined from CRS metadata")
 
     baseline_alignment: dict[str, Any] = {"status": "Not requested"}
@@ -513,7 +513,7 @@ def assess_survey_quality(
             "ground_reference_coverage_ratio": round(ground_reference_coverage, 6),
             "horizontal_crs": str(current["source_crs"]),
             "horizontal_units": current["horizontal_units"],
-            "horizontal_unit_to_metres": current["horizontal_unit_to_metres"],
+            "horizontal_unit_to_si_factor": current["horizontal_unit_to_si_factor"],
             "vertical_reference_confirmed_by_user": confirm_vertical_reference,
             "header_scales_valid": current["header_scales_valid"],
             "header_bounds_finite": current["header_bounds_finite"],
