@@ -18,6 +18,7 @@ public sealed class GridSightJobOptions
     public string? SurveyDate { get; init; }
     public double ChangeCellSizeMetres { get; init; } = 2;
     public double ChangeHeightThresholdSourceUnits { get; init; } = 0.5;
+    public bool ConfirmVerticalReference { get; init; }
     public string LogLevel { get; init; } = "INFO";
     public string PythonExecutable { get; init; } = "python";
 
@@ -37,6 +38,7 @@ public sealed class GridSightJobOptions
         SurveyDate = SurveyDate,
         ChangeCellSizeMetres = ChangeCellSizeMetres,
         ChangeHeightThresholdSourceUnits = ChangeHeightThresholdSourceUnits,
+        ConfirmVerticalReference = ConfirmVerticalReference,
         LogLevel = LogLevel,
         PythonExecutable = PythonExecutable
     };
