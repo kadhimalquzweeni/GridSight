@@ -52,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--priority-review-distance-metres", type=float, default=5.0, help="Illustrative work-planning review band (default: 5 m)")
     parser.add_argument("--planned-review-distance-metres", type=float, default=10.0, help="Illustrative work-planning monitor band (default: 10 m)")
     parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum ground-reference distance in metres (default: 10)")
+    parser.add_argument("--quality-grid-cell-size-metres", type=float, default=10.0, help="Grid size for ground-return coverage checks (default: 10 m)")
+    parser.add_argument("--alignment-threshold-source-units", type=float, default=0.5, help="Repeat-survey ground-surface review threshold in source Z units (default: 0.5)")
+    parser.add_argument("--confirm-vertical-reference", action="store_true", help="Confirm that the source vertical units and datum are known and compatible with the analysis assumptions")
     parser.add_argument(
         "--chunk-size", type=int, default=100_000,
         help="Number of LAS/LAZ points to read per chunk (default: 100000)"
@@ -305,12 +308,43 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.exception("Optional PDAL/Open3D processing failed")
             return 1
 
+    if args.point_cloud:
+        try:
+            from gridsight_pipeline.quality_assessment import assess_survey_quality
+            quality_result = assess_survey_quality(
+                args.corridor, args.point_cloud, args.output,
+                buffer_metres=args.buffer_meters,
+                grid_cell_size_metres=args.quality_grid_cell_size_metres,
+                chunk_size=args.chunk_size,
+                ground_class=args.ground_class,
+                vegetation_classes=tuple(args.vegetation_classes),
+                confirm_vertical_reference=args.confirm_vertical_reference,
+                baseline_point_cloud_path=args.baseline_point_cloud,
+                confirm_vertical_reference_compatibility=args.confirm_vertical_reference,
+                alignment_threshold_source_units=args.alignment_threshold_source_units,
+            )
+            logging.info(
+                "Survey data quality: %.1f/100 (%s)",
+                quality_result["data_quality_score"], quality_result["data_confidence_band"],
+            )
+            logging.info("Survey quality summary: %s", quality_result["summary_json_path"])
+            logging.info("Survey quality by corridor: %s", quality_result["corridor_csv_path"])
+            logging.info("Survey quality warnings: %d", quality_result["warning_count"])
+        except Exception:
+            logging.exception("Survey data-quality assessment failed")
+            return 1
+
     try:
         summary_paths = [csv_path]
         corridor_name = "corridor_lidar_summary.csv" if args.point_cloud else "corridor_summary.csv"
         corridor_summary = Path(args.output) / corridor_name
         if corridor_summary.is_file():
             summary_paths.append(corridor_summary)
+        if args.point_cloud:
+            for quality_name in ("survey_quality_components.csv", "survey_quality_by_corridor.csv"):
+                quality_path = Path(args.output) / quality_name
+                if quality_path.is_file():
+                    summary_paths.append(quality_path)
         if args.network_model:
             network_summary = Path(args.output) / "network_clearance_summary.csv"
             if network_summary.is_file():
