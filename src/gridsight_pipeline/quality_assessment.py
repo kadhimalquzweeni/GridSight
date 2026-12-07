@@ -535,6 +535,20 @@ def assess_survey_quality(
     summary_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     component_csv = output / "survey_quality_components.csv"
     pd.DataFrame(component_rows).to_csv(component_csv, index=False)
+    overview_csv = output / "survey_quality_overview.csv"
+    pd.DataFrame([{
+        "data_quality_score": score,
+        "data_confidence_band": _confidence_band(score),
+        "warning_count": len(warnings),
+        "points_read": current["points_read"],
+        "valid_coordinate_ratio": round(valid_ratio, 6),
+        "classification_completeness_ratio": round(classification_ratio, 6),
+        "ground_reference_coverage_ratio": round(ground_reference_coverage, 6),
+        "ground_grid_coverage_ratio": round(ground_grid_coverage, 6),
+        "vertical_reference_confirmed": confirm_vertical_reference,
+        "baseline_alignment_status": baseline_alignment.get("status"),
+        "baseline_median_absolute_ground_difference_source_units": baseline_alignment.get("median_absolute_ground_difference_source_units"),
+    }]).to_csv(overview_csv, index=False)
     _apply_quality_to_work_plan(output, per_corridor, overall)
 
     LOGGER.info(
@@ -545,6 +559,7 @@ def assess_survey_quality(
         "summary_json_path": summary_json,
         "corridor_csv_path": quality_csv,
         "components_csv_path": component_csv,
+        "overview_csv_path": overview_csv,
         "data_quality_score": score,
         "data_confidence_band": _confidence_band(score),
         "warning_count": len(warnings),
