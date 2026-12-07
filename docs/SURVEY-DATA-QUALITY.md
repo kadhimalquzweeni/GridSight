@@ -36,7 +36,7 @@ Ground distribution uses a configurable regular grid (10 m by default). The esti
 
 ## Vertical reference confirmation
 
-LAS headers do not reliably establish the meaning, units or datum of Z values. The score therefore awards no vertical-reference points unless the user explicitly confirms the source vertical reference is known and compatible with the analysis assumptions.
+LAS headers do not reliably establish the meaning, units or datum of Z values. The score therefore awards no vertical-reference points unless the user explicitly confirms the source vertical reference is known and compatible with the analysis assumptions. The synthetic conductor model assumes LAS Z values are in metres; GridSight does not convert vertical units or infer a vertical datum.
 
 The desktop analysis screen includes a confirmation checkbox. The CLI equivalent is:
 
