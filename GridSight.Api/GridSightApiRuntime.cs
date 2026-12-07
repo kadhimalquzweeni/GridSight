@@ -213,6 +213,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
             SurveyDate = surveyDate,
             ChangeCellSizeMetres = request.ChangeCellSizeMetres,
             ChangeHeightThresholdSourceUnits = request.ChangeHeightThresholdSourceUnits,
+            ConfirmVerticalReference = request.ConfirmVerticalReferenceCompatibility,
             LogLevel = _configuration!.Job.LogLevel,
             PythonExecutable = python
         };
