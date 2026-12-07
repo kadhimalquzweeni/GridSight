@@ -147,6 +147,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 visualize_point_cloud=args.visualize_point_cloud,
                 preview_max_points=args.preview_max_points,
                 preview_voxel_size=args.preview_voxel_size,
+                confirm_vertical_reference=args.confirm_vertical_reference,
+                quality_grid_cell_size_metres=args.quality_grid_cell_size_metres,
+                alignment_threshold_source_units=args.alignment_threshold_source_units,
             )
         except ImportError as exc:
             logging.error(
@@ -167,6 +170,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         logging.info("Summary output: %s", result["summary_path"])
         if result.get("corridor_summary_path"):
             logging.info("Corridor summary: %s", result["corridor_summary_path"])
+        if result.get("summary_json_path"):
+            logging.info("Survey quality summary: %s", result["summary_json_path"])
+            logging.info("Survey data quality: %.1f/100 (%s)", result["data_quality_score"], result["data_confidence_band"])
         if result.get("pdal_summary_path"):
             logging.info("PDAL summary: %s", result["pdal_summary_path"])
         if result.get("open3d_preview_path"):
