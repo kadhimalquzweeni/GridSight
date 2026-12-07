@@ -227,7 +227,10 @@ def _apply_quality_to_work_plan(
 
     observations_csv = output / "span_clearance_observations.csv"
     if observations_csv.is_file():
-        observations = pd.read_csv(observations_csv)
+        try:
+            observations = pd.read_csv(observations_csv)
+        except pd.errors.EmptyDataError:
+            observations = pd.DataFrame()
         if "corridor_id" in observations.columns:
             observations["corridor_id"] = observations["corridor_id"].astype(str)
             observations["data_quality_score"] = observations["corridor_id"].map(
