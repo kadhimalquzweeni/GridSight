@@ -16,7 +16,7 @@ The vector workflow also exports `corridor_summary.csv` with per-corridor observ
 
 ## Milestone 11: Prefect workflow orchestration
 
-Prefect is an optional orchestration layer around the existing Python pipeline; it does not replace or duplicate the geospatial analysis functions. The flow runs the selected vector or LiDAR analysis as a task, then generates the map and HTML report as a dependent task. Optional PDAL and Open3D operations can also be represented as tasks when requested. The flow returns the paths to generated artefacts and the number of matched observations.
+Prefect is an optional orchestration layer around the existing Python pipeline; it does not replace or duplicate the geospatial analysis functions. The flow runs the selected vector or LiDAR analysis as a task, then generates the map and HTML report as dependent tasks. LiDAR flows also run the survey data-quality assessment before report generation. Optional PDAL and Open3D operations can also be represented as tasks when requested. The flow returns the paths to generated artefacts and the number of matched observations.
 
 Install Prefect:
 
