@@ -114,6 +114,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         build_parser().error("--alignment-threshold-source-units must be a finite number greater than zero")
     if args.baseline_point_cloud and not args.point_cloud:
         build_parser().error("--baseline-point-cloud requires --point-cloud as the current survey")
+    if args.baseline_point_cloud and not args.confirm_vertical_reference:
+        build_parser().error("--baseline-point-cloud requires --confirm-vertical-reference after verifying both surveys use compatible vertical units and datum")
     if args.baseline_point_cloud and (not args.baseline_survey_date or not args.survey_date):
         build_parser().error("--baseline-point-cloud requires both survey dates")
     if (args.baseline_survey_date or args.survey_date) and not args.baseline_point_cloud:
