@@ -61,4 +61,28 @@ public sealed class GridSightJobOptionsTests
         Assert.Contains(errors, error => error.Contains("ChunkSize"));
         Assert.Contains(errors, error => error.Contains("VegetationClasses"));
     }
+    [Fact]
+    public void RepeatSurveyRequiresExplicitVerticalReferenceConfirmation()
+    {
+        var options = new GridSightJobOptions
+        {
+            CorridorPath = "corridor.geojson",
+            PointCloudPath = "current.las",
+            BaselinePointCloudPath = "baseline.las",
+            BaselineSurveyDate = "2025-01-01",
+            SurveyDate = "2026-01-01"
+        };
+
+        Assert.Contains(options.Validate(), error => error.Contains("vertical datums"));
+        Assert.Empty(new GridSightJobOptions
+        {
+            CorridorPath = "corridor.geojson",
+            PointCloudPath = "current.las",
+            BaselinePointCloudPath = "baseline.las",
+            BaselineSurveyDate = "2025-01-01",
+            SurveyDate = "2026-01-01",
+            ConfirmVerticalReference = true
+        }.Validate());
+    }
+
 }
