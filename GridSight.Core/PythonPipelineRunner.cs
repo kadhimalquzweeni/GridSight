@@ -183,8 +183,8 @@ public sealed class PythonPipelineRunner(string workingDirectory)
                 var value when value.Contains("ground") || value.Contains("height") => (58, "Estimating vegetation heights"),
                 var value when value.Contains("network") || value.Contains("conductor") => (68, "Building network model"),
                 var value when value.Contains("terrain") || value.Contains("raster") => (76, "Modelling terrain"),
-                var value when value.Contains("change") || value.Contains("survey") => (83, "Comparing repeat surveys"),
                 var value when value.Contains("quality") || value.Contains("confidence") => (88, "Assessing survey data quality"),
+                var value when value.Contains("change") || value.Contains("survey") => (83, "Comparing repeat surveys"),
                 var value when value.Contains("report") || value.Contains("export") || value.Contains("write") => (91, "Generating reports and outputs"),
                 _ => null
             };
