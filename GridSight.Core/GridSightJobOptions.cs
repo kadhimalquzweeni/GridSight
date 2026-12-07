@@ -54,6 +54,7 @@ public sealed class GridSightJobOptions
         if (!string.IsNullOrWhiteSpace(BaselinePointCloudPath) && !hasPointCloud) errors.Add("A baseline point cloud can only be used with a current LAS/LAZ point cloud.");
         if (!string.IsNullOrWhiteSpace(BaselinePointCloudPath))
         {
+            if (!ConfirmVerticalReference) errors.Add("Confirm that baseline and current LAS Z units and vertical datums are compatible before comparing repeat surveys.");
             if (!DateOnly.TryParseExact(BaselineSurveyDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var baselineDate)) errors.Add("Baseline survey date must use YYYY-MM-DD.");
             if (!DateOnly.TryParseExact(SurveyDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var currentDate)) errors.Add("Current survey date must use YYYY-MM-DD.");
             else if (DateOnly.TryParseExact(BaselineSurveyDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedBaseline) && currentDate <= parsedBaseline) errors.Add("Current survey date must be later than baseline survey date.");
