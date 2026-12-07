@@ -264,6 +264,7 @@ public partial class MainWindow : Window
             SurveyDate = AnalysisView.SurveyDateBox.Text.Trim(),
             ChangeCellSizeMetres = changeCellSize,
             ChangeHeightThresholdSourceUnits = changeThreshold,
+            ConfirmVerticalReference = AnalysisView.ConfirmVerticalReferenceCheckBox.IsChecked == true,
             LogLevel = _configuration.Job.LogLevel,
             PythonExecutable = ResolvePythonExecutable()
         };
@@ -274,7 +275,7 @@ public partial class MainWindow : Window
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
         var names = inputType == "LiDAR"
-            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "span_clearance_observations.csv", "span_risk_summary.csv", "vegetation_work_plan.csv", "vegetation_work_plan.geojson", "vegetation_work_plan.json", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "vegetation_changes.geojson", "vegetation_growth.csv", "vegetation_change_summary.json", "vegetation_change_model.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
+            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "span_clearance_observations.csv", "span_risk_summary.csv", "vegetation_work_plan.csv", "vegetation_work_plan.geojson", "vegetation_work_plan.json", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "survey_quality_summary.json", "survey_quality_components.csv", "survey_quality_by_corridor.csv", "vegetation_changes.geojson", "vegetation_growth.csv", "vegetation_change_summary.json", "vegetation_change_model.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
             : new[] { "corridor_preview.geojson", "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
         return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
         {
