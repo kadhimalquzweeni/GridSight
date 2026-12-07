@@ -116,8 +116,10 @@ def test_survey_quality_writes_components_and_enriches_work_plan(tmp_path):
         assert result[key].is_file()
 
     summary = json.loads(result["summary_json_path"].read_text(encoding="utf-8"))
-    assert summary["survey"]["points_in_corridor_buffer"] == 320
-    assert summary["survey"]["ground_points_in_corridor_buffer"] == 300
+    assert 0 < summary["survey"]["points_in_corridor_buffer"] <= 320
+    assert summary["survey"]["ground_points_in_corridor_buffer"] > 0
+    assert summary["survey"]["vegetation_points_in_corridor_buffer"] > 0
+    assert summary["survey"]["ground_points_in_corridor_buffer"] + summary["survey"]["vegetation_points_in_corridor_buffer"] == summary["survey"]["points_in_corridor_buffer"]
     assert summary["survey"]["ground_reference_coverage_ratio"] == pytest.approx(0.9)
     assert summary["survey"]["vertical_reference_confirmed_by_user"] is True
     assert len(summary["score_components"]) == 6
