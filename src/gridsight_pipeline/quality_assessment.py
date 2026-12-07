@@ -341,7 +341,7 @@ def assess_survey_quality(
     current = _scan_survey(
         point_cloud_path, corridor_buffer, CRS.from_user_input(analysis_crs),
         grid_origin, grid_cell_size_metres, chunk_size, ground_class,
-        tuple(vegetation_classes), collect_ground_grid=baseline_point_cloud_path is not None,
+        tuple(vegetation_classes), collect_ground_grid=True,
     )
     expected_cells = max(1, int(math.ceil(float(corridor_buffer.area) / (grid_cell_size_metres ** 2))))
     current_ground_cells = _cell_means(current["ground_cells"])
