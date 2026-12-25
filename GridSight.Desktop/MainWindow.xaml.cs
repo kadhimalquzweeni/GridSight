@@ -17,8 +17,6 @@ public partial class MainWindow : Window
     private IAnalysisRunRepository? _repository;
     private GridSightJobQueue? _jobQueue;
     private GridSightWorkerLease? _workerLease;
-    private CancellationTokenSource? _runCancellation;
-    private bool _isRunning;
     private Process? _terminalProcess;
     private bool _terminalCommandRunning;
     private string? _terminalCompletionSignalPath;
@@ -255,12 +253,12 @@ public partial class MainWindow : Window
             PointCloudPath = isLidar ? input : null,
             OutputDirectory = Path.IsPathRooted(AnalysisView.OutputDirectoryBox.Text.Trim())
                 ? AnalysisView.OutputDirectoryBox.Text.Trim()
-                : Path.GetFullPath(Path.Combine(_configuration.ResolveWorkingDirectory(_configurationPath!), AnalysisView.OutputDirectoryBox.Text.Trim())),
+                : Path.GetFullPath(Path.Combine(_configuration!.ResolveWorkingDirectory(_configurationPath!), AnalysisView.OutputDirectoryBox.Text.Trim())),
             BufferMeters = buffer,
             VegetationClasses = _configuration!.Job.VegetationClasses,
-            ChunkSize = _configuration.Job.ChunkSize,
-            GroundClass = _configuration.Job.GroundClass,
-            GroundSearchDistance = _configuration.Job.GroundSearchDistance,
+            ChunkSize = _configuration!.Job.ChunkSize,
+            GroundClass = _configuration!.Job.GroundClass,
+            GroundSearchDistance = _configuration!.Job.GroundSearchDistance,
             BaselinePointCloudPath = isLidar && !string.IsNullOrWhiteSpace(baselinePath) ? baselinePath : null,
             BaselineSurveyDate = AnalysisView.BaselineSurveyDateBox.Text.Trim(),
             SurveyDate = AnalysisView.SurveyDateBox.Text.Trim(),
@@ -788,7 +786,6 @@ public partial class MainWindow : Window
         IsEnabled = false;
         try
         {
-            _runCancellation?.Cancel();
             if (_jobQueue is not null) await _jobQueue.DisposeAsync();
             if (_workerLease is not null) await _workerLease.DisposeAsync();
             if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
@@ -814,7 +811,7 @@ public partial class MainWindow : Window
 
             // Do not call Close from inside the Closing event's async continuation.
             // Dispatch the final close after WPF has completed the cancelled close.
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle,
                 new Action(() =>
                 {
