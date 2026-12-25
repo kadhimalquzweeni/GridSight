@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace GridSight.Api.Storage;
 
@@ -456,7 +457,7 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
         command.Parameters.AddWithValue("parent",(object?)a.ParentId??DBNull.Value);
         command.Parameters.AddWithValue("reference",(object?)a.ExternalReference??DBNull.Value);
         command.Parameters.AddWithValue("status",a.Status);
-        command.Parameters.AddWithValue("geometry",(object?)a.GeometryGeoJson??DBNull.Value);
+        command.Parameters.Add("geometry", NpgsqlDbType.Text).Value = (object?)a.GeometryGeoJson ?? DBNull.Value;
         command.Parameters.AddWithValue("from",(object?)a.FromSupportId??DBNull.Value);
         command.Parameters.AddWithValue("to",(object?)a.ToSupportId??DBNull.Value);
         command.Parameters.AddWithValue("properties",JsonSerializer.Serialize(a.Properties));
