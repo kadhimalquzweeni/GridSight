@@ -391,8 +391,11 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
         {
             if(!n.Parent.HasValue) throw new ArgumentException($"{n.Type} requires a parent asset.");
             await using var parent=connection.CreateCommand(); parent.Transaction=transaction;
-            parent.CommandText="SELECT asset_type FROM network_assets WHERE id=@id AND (@updating IS NULL OR id<>@updating);";
-            parent.Parameters.AddWithValue("id",n.Parent.Value); parent.Parameters.AddWithValue("updating",(object?)updating??DBNull.Value);
+            parent.CommandText = updating.HasValue
+                ? "SELECT asset_type FROM network_assets WHERE id=@id AND id<>@updating;"
+                : "SELECT asset_type FROM network_assets WHERE id=@id;";
+            parent.Parameters.AddWithValue("id", n.Parent.Value);
+            if (updating.HasValue) parent.Parameters.AddWithValue("updating", updating.Value);
             var type=(string?)await parent.ExecuteScalarAsync(token);
             var valid=n.Type switch { "Route"=>type=="Network","Circuit"=>type=="Route","Span" or "Support"=>type=="Circuit",_=>false };
             if(!valid) throw new ArgumentException($"{n.Type} must be parented by the correct level of the Network > Route > Circuit hierarchy.");
