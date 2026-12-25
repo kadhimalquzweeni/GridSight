@@ -55,7 +55,7 @@ def test_network_intelligence_fuses_clearance_growth_and_quality(tmp_path):
     assert frame.loc["S-1", "positive_growth_cells"] >= 1
     assert frame.loc["S-1", "clearance_component_0_to_50"] == 50
     assert frame.loc["S-1", "survey_quality_component_0_to_20"] == 16
-    assert frame.loc["S-3", "screening_score"] < 0 or pd.isna(frame.loc["S-3", "screening_score"]) is False
+    assert "clearance" in frame.loc["S-3", "missing_evidence"]
     summary = json.loads(result["summary_json_path"].read_text(encoding="utf-8"))
     assert summary["quality_score"] == 80
     assert "not an engineering risk score" in summary["limitations"][0]
