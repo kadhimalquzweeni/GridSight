@@ -122,11 +122,11 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
                    OR properties::text ILIKE @pattern)
             ORDER BY asset_type,name;
             """;
-        command.Parameters.AddWithValue("type", (object?)type ?? DBNull.Value);
-        command.Parameters.AddWithValue("parent", (object?)parentId ?? DBNull.Value);
-        command.Parameters.AddWithValue("status", (object?)status ?? DBNull.Value);
-        command.Parameters.AddWithValue("search", (object?)search ?? DBNull.Value);
-        command.Parameters.AddWithValue("pattern", "%" + (search ?? "") + "%");
+        command.Parameters.Add("type", NpgsqlDbType.Text).Value = (object?)type ?? DBNull.Value;
+        command.Parameters.Add("parent", NpgsqlDbType.Uuid).Value = (object?)parentId ?? DBNull.Value;
+        command.Parameters.Add("status", NpgsqlDbType.Text).Value = (object?)status ?? DBNull.Value;
+        command.Parameters.Add("search", NpgsqlDbType.Text).Value = (object?)search ?? DBNull.Value;
+        command.Parameters.Add("pattern", NpgsqlDbType.Text).Value = "%" + (search ?? "") + "%";
         await using var reader = await command.ExecuteReaderAsync(token);
         while (await reader.ReadAsync(token)) items.Add(ReadAsset(reader));
         return items;
