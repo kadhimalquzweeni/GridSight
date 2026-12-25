@@ -123,4 +123,5 @@ public sealed class NetworkAssetCatalog : INetworkAssetCatalog
     private static string Text(string? s,int max,string field){s=s?.Trim();if(string.IsNullOrWhiteSpace(s)||s.Length>max||s.Any(char.IsControl))throw new ArgumentException($"{field} must contain 1-{max} printable characters.");return s;}
     private sealed record State(IReadOnlyList<NetworkAsset>? Assets,IReadOnlyList<NetworkDatasetAssociation>? Links);
     private sealed record Normalized(string Type,string Name,Guid? Parent,string? Reference,string Status,string? Geometry,Guid? From,Guid? To,Dictionary<string,string> Properties);
+    public ValueTask DisposeAsync() { _gate.Dispose(); return ValueTask.CompletedTask; }
 }
