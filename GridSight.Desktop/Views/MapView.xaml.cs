@@ -9,6 +9,8 @@ public partial class MapView : System.Windows.Controls.UserControl
     private const string CorridorLayerName = "Corridor";
     private const string ObservationLayerName = "Observations";
     private const string WorkPlanLayerName = "Vegetation work plan";
+    private const string IntelligenceLayerName = "Network vegetation intelligence";
+    private bool _hasIntelligenceLayer;
     private bool _hasWorkPlanLayer;
     private bool _hasNetworkLayer;
 
@@ -50,7 +52,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         NetworkLayerButton.Opacity = 1d;
     }
 
-    public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null)
+    public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null, string? intelligenceGeoJsonPath = null)
     {
         MapCanvas.ClearLayers();
         _hasNetworkLayer = false;
@@ -59,6 +61,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         ObservationLayerButton.Visibility = Visibility.Visible;
         WorkPlanLayerButton.Visibility = Visibility.Visible;
         _hasWorkPlanLayer = false;
+        _hasIntelligenceLayer = false;
         FeatureNameText.Text = "No feature selected";
         FeatureTypeText.Text = "Select a point, line or polygon on the map.";
         FeatureDetailsText.Text = "Click a map feature to inspect its attributes.";
@@ -125,6 +128,24 @@ public partial class MapView : System.Windows.Controls.UserControl
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(intelligenceGeoJsonPath) && File.Exists(intelligenceGeoJsonPath))
+        {
+            try
+            {
+                MapCanvas.AddGeoJsonLayer(
+                    IntelligenceLayerName,
+                    intelligenceGeoJsonPath,
+                    Color.FromRgb(181, 154, 216),
+                    Color.FromArgb(72, 181, 154, 216));
+                loadedLayers.Add("network vegetation intelligence");
+                _hasIntelligenceLayer = true;
+            }
+            catch (Exception exception)
+            {
+                errors.Add("Network vegetation intelligence: " + exception.Message);
+            }
+        }
+
         MapCanvas.FitToData();
         UpdateLayerButtons();
         MapStatusText.Text = MapCanvas.FeatureCount.ToString() + " features loaded across " +
@@ -133,7 +154,9 @@ public partial class MapView : System.Windows.Controls.UserControl
                              Environment.NewLine + "Observations: " +
                              (observationsGeoJsonPath ?? "Not available") +
                              Environment.NewLine + "Work plan: " +
-                             (workPlanGeoJsonPath ?? "Not available");
+                             (workPlanGeoJsonPath ?? "Not available") +
+                             Environment.NewLine + "Network intelligence: " +
+                             (intelligenceGeoJsonPath ?? "Not available");
 
         if (errors.Count > 0)
             MapStatusText.Text += "  •  " + string.Join("  •  ", errors);
@@ -165,6 +188,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         var corridorVisible = MapCanvas.IsLayerVisible(CorridorLayerName);
         var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);
         var workPlanVisible = MapCanvas.IsLayerVisible(WorkPlanLayerName);
+        var intelligenceVisible = MapCanvas.IsLayerVisible(IntelligenceLayerName);
         CorridorLayerButton.Content = (corridorVisible ? "●" : "○") + "  Corridor";
         CorridorLayerButton.Opacity = corridorVisible ? 1d : 0.55d;
         ObservationLayerButton.Content = (observationsVisible ? "●" : "○") + "  Observations";
@@ -172,6 +196,9 @@ public partial class MapView : System.Windows.Controls.UserControl
         WorkPlanLayerButton.IsEnabled = _hasWorkPlanLayer;
         WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";
         WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
+        IntelligenceLayerButton.IsEnabled = _hasIntelligenceLayer;
+        IntelligenceLayerButton.Content = (intelligenceVisible ? "●" : "○") + "  Intelligence";
+        IntelligenceLayerButton.Opacity = intelligenceVisible ? 1d : 0.55d;
     }
 
     private void NetworkLayerButton_Click(object sender, RoutedEventArgs e)
@@ -195,6 +222,12 @@ public partial class MapView : System.Windows.Controls.UserControl
     private void WorkPlanLayerButton_Click(object sender, RoutedEventArgs e)
     {
         MapCanvas.SetLayerVisibility(WorkPlanLayerName, !MapCanvas.IsLayerVisible(WorkPlanLayerName));
+        UpdateLayerButtons();
+    }
+
+    private void IntelligenceLayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        MapCanvas.SetLayerVisibility(IntelligenceLayerName, !MapCanvas.IsLayerVisible(IntelligenceLayerName));
         UpdateLayerButtons();
     }
 
