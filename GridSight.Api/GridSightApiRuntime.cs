@@ -16,7 +16,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     private string? _repositoryRoot;
     private string? _configurationPath;
     private GridSightDatasetCatalog? _datasets;
-    private NetworkAssetCatalog? _networkAssets;
+    private INetworkAssetCatalog? _networkAssets;
     private readonly SemaphoreSlim _previewGate = new(1, 1);
 
     public GridSightJobQueue Queue => _queue ?? throw new InvalidOperationException("GridSight API runtime has not started.");
@@ -25,7 +25,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     public string OutputRoot { get; private set; } = string.Empty;
     public string DatasetRoot { get; private set; } = string.Empty;
     public GridSightDatasetCatalog Datasets => _datasets ?? throw new InvalidOperationException("GridSight dataset catalogue has not started.");
-    public NetworkAssetCatalog NetworkAssets => _networkAssets ?? throw new InvalidOperationException("GridSight network asset catalogue has not started.");
+    public INetworkAssetCatalog NetworkAssets => _networkAssets ?? throw new InvalidOperationException("GridSight network asset catalogue has not started.");
     public string InputRoot { get; private set; } = string.Empty;
     public bool IsWorkerLeaseHeld => _workerLease?.IsHeld == true;
 
@@ -46,10 +46,13 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         Directory.CreateDirectory(OutputRoot);
         _datasets = new GridSightDatasetCatalog(DatasetRoot);
         await _datasets.InitializeAsync(cancellationToken);
-        _networkAssets = new NetworkAssetCatalog(Path.Combine(DatasetRoot, "network-assets"));
-        await _networkAssets.InitializeAsync(cancellationToken);
-
         _repository = CreateRepository();
+        if (_configuration.DatabaseProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+            || _configuration.DatabaseProvider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
+            _networkAssets = new PostgresNetworkAssetCatalog(_configuration.GetPostgreSqlConnectionString(), Path.Combine(DatasetRoot, "network-assets"));
+        else
+            _networkAssets = new NetworkAssetCatalog(Path.Combine(DatasetRoot, "network-assets"));
+        await _networkAssets.InitializeAsync(cancellationToken);
         await _repository.InitializeAsync(cancellationToken);
         _jobRepository = _repository as IGridSightJobRepository
             ?? throw new InvalidOperationException("The configured database does not support persistent GridSight jobs.");
@@ -382,6 +385,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     {
         if (_queue is not null) await _queue.DisposeAsync();
         if (_workerLease is not null) await _workerLease.DisposeAsync();
+        if (_networkAssets is not null) await _networkAssets.DisposeAsync();
         if (_repository is IAsyncDisposable disposable) await disposable.DisposeAsync();
         _queue = null;
         _workerLease = null;
