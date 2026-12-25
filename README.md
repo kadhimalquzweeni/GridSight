@@ -514,6 +514,10 @@ Scenario proximity is recalculated using point-to-segment distances against samp
 The scenario coefficients are illustrative sensitivity settings, not physical conductor constants. This is not a catenary, thermal-rating, wind-loading or certified clearance solver. Vertical units and datum are not inferred. All outputs remain educational prototype data and must not be used for real-world electrical safety, statutory clearance or operational work decisions.
 
 
+## Milestone 33: PostGIS-backed network-wide spatial intelligence
+
+For PostgreSQL deployments, the network asset register now persists directly in PostGIS rather than the JSON catalogue. Network assets and survey associations have relational constraints, parent and support references, JSONB properties, SRID 4326 geometry columns and GiST spatial indexes. Existing JSON catalogues are imported on startup without deleting the original backup. SQLite remains available with the JSON catalogue for local/offline development. The authenticated `GET /api/v1/network/map` endpoint returns network-wide asset geometries as GeoJSON and supports network/type filtering and WGS84 bounding-box queries. See [Network asset management](docs/NETWORK-ASSET-MANAGEMENT.md). This is a spatial asset register and map-query foundation, not a complete electrical topology or certified engineering system.
+
 ## Milestone 32: Utility network asset management
 
 GridSight now has a persistent utility network asset register with a Network → Route → Circuit hierarchy and Span / Support assets beneath circuits. The API validates parent relationships, optional GeoJSON geometry, span support endpoints and deletion constraints. Registered survey datasets can be associated with network assets while preserving dataset identity, survey date, version and provenance. The new desktop Network assets workspace provides searchable asset management, create/update/delete operations and linked-survey management. See [Network asset management](docs/NETWORK-ASSET-MANAGEMENT.md). This is a lightweight register, not a full electrical topology or engineering solver.
