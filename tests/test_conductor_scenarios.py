@@ -43,6 +43,14 @@ def test_scenarios_generate_comparison_work_plan_and_viewer_models(tmp_path):
     observations = pd.read_csv(result["observations_csv_path"])
     assert set(observations.scenario_id) == {"reference", "high_temperature", "high_wind", "combined_stress"}
     assert set(observations.distance_band).issubset({"review", "monitor", "outside"})
+    distance_comparison = observations.pivot(
+        index="vegetation_point_id", columns="scenario_id",
+        values="nearest_conductor_distance_3d_metres",
+    )
+    assert distance_comparison.loc[10, "high_temperature"] < distance_comparison.loc[10, "reference"]
+    assert distance_comparison.loc[10, "high_wind"] != distance_comparison.loc[10, "reference"]
+    for scenario in manifest["scenarios"]:
+        assert (tmp_path / "out" / scenario["flat_model_file"]).is_file()
     assert len(pd.read_csv(result["comparison_csv_path"])) == 4
     assert len(pd.read_csv(result["work_plan_csv_path"])) >= 4
 

@@ -16,7 +16,8 @@ Each scenario has a complete 3D model under scenario_models/<scenario-id>/networ
 - scenario_clearance_observations.geojson: WGS84 point features with scenario-specific nearest span and distance attributes.
 - scenario_comparison.csv: per-corridor review/monitor counts and changes relative to reference conditions.
 - scenario_work_plan.csv: per-scenario, per-span assessment and prioritisation.
-- scenario_models/<scenario-id>/network_model.json: complete scenario-specific 3D viewer model.
+- scenario_models/<scenario-id>/network_model.json: complete scenario-specific 3D viewer model for the desktop selector.
+- network_model_reference.json, network_model_high_temperature.json, network_model_high_wind.json and network_model_combined_stress.json: top-level copies registered by the API for artifact download.
 
 Distances use point-to-segment projection against candidate segments of the sampled conductor polyline, rather than distance to the nearest sampled vertex. This is a more useful geometric estimate, but not a certified global minimum-distance solver or physical conductor model.
 

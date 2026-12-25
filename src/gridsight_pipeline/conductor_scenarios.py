@@ -327,10 +327,14 @@ def generate_conductor_scenarios(
         scenario_dir = model_root / scenario["scenario_id"]
         scenario_dir.mkdir(parents=True, exist_ok=True)
         scenario_model_path = scenario_dir / "network_model.json"
-        scenario_model_path.write_text(json.dumps(scenario_model, indent=2), encoding="utf-8")
+        scenario_model_json = json.dumps(scenario_model, indent=2)
+        scenario_model_path.write_text(scenario_model_json, encoding="utf-8")
+        flat_model_path = output / f"network_model_{scenario['scenario_id']}.json"
+        flat_model_path.write_text(scenario_model_json, encoding="utf-8")
         manifest_scenarios.append({
             **scenario,
             "model_path": str(scenario_model_path.relative_to(output)).replace("\\", "/"),
+            "flat_model_file": flat_model_path.name,
             "summary": scenario_model["scenario_summary"],
         })
 
