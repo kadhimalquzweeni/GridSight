@@ -372,14 +372,15 @@ public sealed record NetworkAssessmentBatchDto
     public Guid SelectedAssetId { get; init; }
     public int RequestedCircuitCount { get; init; }
     public int QueuedCircuitCount { get; init; }
+    public int QueuedJobCount { get; init; }
     public int SkippedCircuitCount { get; init; }
     public List<NetworkAssessmentJobDto> Jobs { get; init; } = [];
     public List<NetworkAssessmentSkippedDto> Skipped { get; init; } = [];
 }
 public sealed record NetworkAssessmentJobDto
 {
-    public Guid CircuitId { get; init; }
-    public string CircuitName { get; init; } = string.Empty;
+    public List<Guid> CircuitIds { get; init; } = [];
+    public List<string> CircuitNames { get; init; } = [];
     public string RouteName { get; init; } = string.Empty;
     public string NetworkName { get; init; } = string.Empty;
     public Guid JobId { get; init; }
