@@ -50,15 +50,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--conductor-height-metres", type=float, default=18.0, help="Synthetic conductor support height (default: 18 m)")
     parser.add_argument("--conductor-sag-metres", type=float, default=3.0, help="Synthetic conductor sag (default: 3 m)")
     parser.add_argument("--conductor-lateral-offset-metres", type=float, default=3.0, help="Synthetic phase lateral offset (default: 3 m)")
-    parser.add_argument("--scenario-reference-temperature-c", type=float, default=15.0, help="Reference conductor scenario temperature (default: 15 C)")
-    parser.add_argument("--scenario-hot-temperature-c", type=float, default=40.0, help="High-temperature scenario temperature (default: 40 C)")
-    parser.add_argument("--scenario-wind-speed-mps", type=float, default=20.0, help="Illustrative high-wind scenario speed (default: 20 m/s)")
-    parser.add_argument("--scenario-wind-direction-degrees", type=float, default=90.0, help="Wind displacement direction clockwise from north (default: 90 degrees)")
-    parser.add_argument("--scenario-thermal-sag-coefficient-metres-per-c", type=float, default=0.025, help="Illustrative additional sag coefficient (default: 0.025 m/C)")
-    parser.add_argument("--scenario-wind-displacement-coefficient-metres-per-mps2", type=float, default=0.0025, help="Illustrative lateral displacement coefficient (default: 0.0025 m/(m/s)^2)")
-    parser.add_argument("--scenario-combined-tension-factor", type=float, default=0.9, help="Illustrative combined-scenario tension multiplier (default: 0.9)")
-    parser.add_argument("--scenario-review-distance-metres", type=float, default=5.0, help="Scenario work-plan review band (default: 5 m)")
-    parser.add_argument("--scenario-monitor-distance-metres", type=float, default=10.0, help="Scenario work-plan monitor band (default: 10 m)")
     parser.add_argument("--priority-review-distance-metres", type=float, default=5.0, help="Illustrative work-planning review band (default: 5 m)")
     parser.add_argument("--planned-review-distance-metres", type=float, default=10.0, help="Illustrative work-planning monitor band (default: 10 m)")
     parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum ground-reference distance in metres (default: 10)")
@@ -240,24 +231,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.info("Prioritised vegetation work plan: %s", work_plan_result["work_plan_csv_path"])
             logging.info("Span risk summary: %s", work_plan_result["summary_csv_path"])
             logging.info("Work plan GeoJSON: %s", work_plan_result["work_plan_geojson_path"])
-
-            from gridsight_pipeline.conductor_scenarios import generate_conductor_scenarios
-            scenario_result = generate_conductor_scenarios(
-                network_result["model_path"], args.output,
-                reference_temperature_c=args.scenario_reference_temperature_c,
-                hot_temperature_c=args.scenario_hot_temperature_c,
-                wind_speed_mps=args.scenario_wind_speed_mps,
-                wind_direction_degrees=args.scenario_wind_direction_degrees,
-                thermal_sag_coefficient_metres_per_c=args.scenario_thermal_sag_coefficient_metres_per_c,
-                wind_displacement_coefficient_metres_per_mps2=args.scenario_wind_displacement_coefficient_metres_per_mps2,
-                combined_tension_factor=args.scenario_combined_tension_factor,
-                review_distance_metres=args.scenario_review_distance_metres,
-                monitor_distance_metres=args.scenario_monitor_distance_metres,
-            )
-            logging.info("Conductor scenario manifest: %s", scenario_result["manifest_path"])
-            logging.info("Scenario comparison: %s", scenario_result["comparison_csv_path"])
-            logging.info("Scenario work plan: %s", scenario_result["work_plan_csv_path"])
-            logging.info("Scenario clearance observations: %s", scenario_result["observations_csv_path"])
         except Exception:
             logging.exception("Synthetic network modelling failed")
             return 1
@@ -398,10 +371,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             work_plan_csv = Path(args.output) / "vegetation_work_plan.csv"
             if work_plan_csv.is_file():
                 summary_paths.append(work_plan_csv)
-            for scenario_name in ("scenario_comparison.csv", "scenario_work_plan.csv"):
-                scenario_csv = Path(args.output) / scenario_name
-                if scenario_csv.is_file():
-                    summary_paths.append(scenario_csv)
         if args.baseline_point_cloud:
             change_summary = Path(args.output) / "vegetation_growth.csv"
             if change_summary.is_file():

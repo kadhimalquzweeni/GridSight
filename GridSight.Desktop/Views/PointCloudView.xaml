@@ -11,7 +11,9 @@
                     <TextBlock x:Name="PointCloudStatusText" Text="Run a LiDAR analysis to load the point cloud, network assets and terrain surface." Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button Content="Reset view" Width="100" Click="ResetView_Click"/>
+                    <TextBlock Text="SCENARIO" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <ComboBox x:Name="ScenarioComboBox" Width="190" Height="32" IsEnabled="False" SelectionChanged="ScenarioSelectionChanged"/>
+                    <Button Content="Reset view" Width="100" Margin="8,0,0,0" Click="ResetView_Click"/>
                     <Button Content="Open PLY" Width="92" Margin="8,0,0,0" Click="OpenPly_Click"/>
                     <Button Content="Open network" Width="112" Margin="8,0,0,0" Click="OpenNetwork_Click"/>
                     <Button Content="Open terrain" Width="104" Margin="8,0,0,0" Click="OpenTerrain_Click"/>

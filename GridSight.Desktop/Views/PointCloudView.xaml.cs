@@ -14,6 +14,9 @@ namespace GridSight.Desktop.Views;
 public partial class PointCloudView : UserControl
 {
     private readonly List<(double Chainage, double Elevation)> _profile = [];
+    private string? _scenarioModelDirectory;
+    private bool _loadingScenarios;
+    private sealed record ScenarioOption(string Id, string Name, string Description, string ModelPath);
 
     public PointCloudView()
     {
@@ -42,11 +45,13 @@ public partial class PointCloudView : UserControl
             if (File.Exists(networkPath))
             {
                 PointCloudCanvas.LoadNetworkModel(networkPath);
+                LoadScenarioManifest(directory);
                 RefreshAssetRegister();
             }
             else
             {
                 PointCloudCanvas.ClearNetworkModel();
+                ClearScenarioManifest();
                 RefreshAssetRegister();
             }
 
@@ -67,6 +72,66 @@ public partial class PointCloudView : UserControl
         {
             PointCloudStatusText.Text = "Unable to load point cloud: " + exception.Message;
         }
+    }
+
+    private void LoadScenarioManifest(string directory)
+    {
+        var manifestPath = Path.Combine(directory, "conductor_scenarios.json");
+        if (!File.Exists(manifestPath))
+        {
+            ClearScenarioManifest();
+            return;
+        }
+
+        using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        if (!document.RootElement.TryGetProperty("scenarios", out var scenarios)
+            || scenarios.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("The conductor scenario manifest has no scenario list.");
+
+        var options = scenarios.EnumerateArray().Select(item => new ScenarioOption(
+            item.GetProperty("scenario_id").GetString() ?? string.Empty,
+            item.GetProperty("scenario_name").GetString() ?? "Scenario",
+            item.TryGetProperty("description", out var description) ? description.GetString() ?? string.Empty : string.Empty,
+            item.GetProperty("model_path").GetString() ?? string.Empty)).ToArray();
+
+        _scenarioModelDirectory = Path.GetFullPath(directory);
+        _loadingScenarios = true;
+        ScenarioComboBox.ItemsSource = options;
+        ScenarioComboBox.DisplayMemberPath = nameof(ScenarioOption.Name);
+        ScenarioComboBox.SelectedIndex = options.Length > 0 ? 0 : -1;
+        ScenarioComboBox.IsEnabled = options.Length > 0;
+        _loadingScenarios = false;
+        if (ScenarioComboBox.SelectedItem is ScenarioOption selected)
+            LoadScenarioModel(selected);
+    }
+
+    private void ClearScenarioManifest()
+    {
+        _loadingScenarios = true;
+        ScenarioComboBox.ItemsSource = null;
+        ScenarioComboBox.IsEnabled = false;
+        _scenarioModelDirectory = null;
+        _loadingScenarios = false;
+    }
+
+    private void ScenarioSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingScenarios || ScenarioComboBox.SelectedItem is not ScenarioOption selected)
+            return;
+        LoadScenarioModel(selected);
+    }
+
+    private void LoadScenarioModel(ScenarioOption scenario)
+    {
+        if (string.IsNullOrWhiteSpace(_scenarioModelDirectory))
+            return;
+        var root = Path.GetFullPath(_scenarioModelDirectory) + Path.DirectorySeparatorChar;
+        var modelPath = Path.GetFullPath(Path.Combine(_scenarioModelDirectory, scenario.ModelPath));
+        if (!modelPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The scenario model path escapes the analysis output directory.");
+        PointCloudCanvas.LoadNetworkModel(modelPath);
+        RefreshAssetRegister();
+        PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} assets • {scenario.Name}: {scenario.Description}";
     }
 
     private void LoadElevationProfile(string path)
@@ -283,6 +348,7 @@ public partial class PointCloudView : UserControl
         try
         {
             PointCloudCanvas.LoadNetworkModel(dialog.FileName);
+            ClearScenarioManifest();
             RefreshAssetRegister();
             PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets";
         }
