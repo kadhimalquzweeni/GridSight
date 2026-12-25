@@ -9,7 +9,7 @@ For each circuit, the planner checks links on the circuit first, then its parent
 - A registered **Corridor** dataset is required.
 - A **PointCloud** dataset is preferred when available; otherwise a **Vegetation** dataset is used.
 - Relationship labels containing **Current** or **Baseline** are respected.
-- When repeat-survey comparison is requested, the planner resolves an explicit baseline or the next most recent linked point cloud. The API still validates dates, CRS, horizontal units and vertical compatibility before queueing.
+- When repeat-survey comparison is requested, the planner resolves an explicit baseline or the next most recent linked point cloud. Circuits with only one available survey still receive a current-survey assessment; they simply have no growth comparison evidence. The API validates dates, CRS, horizontal units and vertical compatibility before queueing any resolved baseline comparison.
 
 ## Avoiding duplicate work
 
