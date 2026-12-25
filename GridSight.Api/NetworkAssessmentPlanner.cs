@@ -55,12 +55,10 @@ public static class NetworkAssessmentPlanner
             var route = ancestry.FirstOrDefault(asset => asset.AssetType == "Route");
             var network = ancestry.FirstOrDefault(asset => asset.AssetType == "Network");
 
-            // Circuit-specific links win over inherited route/network links. Span links
-            // are also considered, but support-level links are deliberately excluded.
+            // Circuit-specific links win over inherited route/network links. Span-level
+            // links are not consumed until the pipeline can clip processing to span geometry.
             var scope = new Dictionary<Guid, int>();
             for (var i = 0; i < ancestry.Count; i++) scope[ancestry[i].Id] = i;
-            foreach (var asset in assets.Where(asset => asset.AssetType == "Span"
-                && asset.ParentId == circuit.Id)) scope[asset.Id] = 20;
             var linked = scope.SelectMany(pair => linksByAsset.TryGetValue(pair.Key, out var values)
                     ? values.Select(link => (Link: link, Rank: pair.Value))
                     : [])
@@ -69,7 +67,9 @@ public static class NetworkAssessmentPlanner
                 .ToArray();
 
             var corridor = linked.Where(item => datasetById[item.Link.DatasetId].DatasetType == "Corridor")
-                .Select(item => datasetById[item.Link.DatasetId]).FirstOrDefault();
+                .Select(item => datasetById[item.Link.DatasetId])
+                .OrderByDescending(dataset => dataset.Version)
+                .ThenByDescending(dataset => dataset.UploadedAtUtc).FirstOrDefault();
             var pointCloudLinks = linked.Where(item => datasetById[item.Link.DatasetId].DatasetType == "PointCloud")
                 .GroupBy(item => item.Link.DatasetId).Select(group => group.OrderBy(item => item.Rank).First())
                 .Select(item => (Dataset: datasetById[item.Link.DatasetId], item.Link.Relationship, item.Rank))
