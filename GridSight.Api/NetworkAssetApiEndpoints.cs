@@ -1,4 +1,5 @@
 using GridSight.Api.Storage;
+using GridSight.Api.Contracts;
 
 namespace GridSight.Api;
 
@@ -7,6 +8,73 @@ public static class NetworkAssetApiEndpoints
     public static RouteGroupBuilder MapGridSightNetworkAssetEndpoints(this RouteGroupBuilder api)
     {
         var group=api.MapGroup("/network");
+        group.MapPost("/assessments", async (NetworkAssessmentRequest request,
+            GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            if (!runtime.IsWorkerLeaseHeld)
+                return Results.Conflict(new { error = "The API no longer owns the GridSight worker lease." });
+            if (!double.IsFinite(request.BufferMeters) || request.BufferMeters <= 0 || request.BufferMeters > 500)
+                return Results.BadRequest(new { error = "BufferMeters must be finite and between 0 and 500." });
+            try
+            {
+                var assets = await runtime.NetworkAssets.GetAssetsAsync(token: context.RequestAborted);
+                var links = new List<NetworkDatasetAssociation>();
+                foreach (var asset in assets)
+                    links.AddRange(await runtime.NetworkAssets.GetLinksAsync(asset.Id, context.RequestAborted));
+                var datasets = await runtime.Datasets.GetAllAsync(context.RequestAborted);
+                var plans = NetworkAssessmentPlanner.Build(request.AssetId, assets, links, datasets,
+                    request.CompareLatestSurveys);
+                var submitted = new List<object>();
+                var skipped = new List<object>();
+                foreach (var plan in plans)
+                {
+                    context.RequestAborted.ThrowIfCancellationRequested();
+                    if (!plan.IsReady)
+                    {
+                        skipped.Add(new { plan.CircuitId, plan.CircuitName, reason = plan.SkipReason });
+                        continue;
+                    }
+                    if (plan.BaselinePointCloudDatasetId.HasValue && !request.ConfirmVerticalReferenceCompatibility)
+                    {
+                        skipped.Add(new { plan.CircuitId, plan.CircuitName,
+                            reason = "A baseline survey was resolved. Explicitly confirm compatible vertical units and reference before comparing surveys." });
+                        continue;
+                    }
+                    try
+                    {
+                        var jobId = await runtime.SubmitAsync(new SubmitAnalysisRequest
+                        {
+                            CorridorDatasetId = plan.CorridorDatasetId,
+                            PointCloudDatasetId = plan.InputDatasetType == "PointCloud" ? plan.InputDatasetId : null,
+                            VegetationDatasetId = plan.InputDatasetType == "Vegetation" ? plan.InputDatasetId : null,
+                            BaselinePointCloudDatasetId = plan.BaselinePointCloudDatasetId,
+                            ConfirmVerticalReferenceCompatibility = request.ConfirmVerticalReferenceCompatibility,
+                            BufferMeters = request.BufferMeters
+                        }, context.RequestAborted);
+                        submitted.Add(new { plan.CircuitId, plan.CircuitName, plan.RouteName,
+                            plan.NetworkName, JobId = jobId, plan.InputDatasetType,
+                            plan.InputDatasetId, plan.BaselinePointCloudDatasetId });
+                    }
+                    catch (Exception exception) when (exception is ArgumentException or FileNotFoundException
+                        or InvalidOperationException)
+                    {
+                        skipped.Add(new { plan.CircuitId, plan.CircuitName, reason = exception.Message });
+                    }
+                }
+                return Results.Accepted("/api/v1/jobs", new
+                {
+                    assessmentId = Guid.NewGuid(),
+                    selectedAssetId = request.AssetId,
+                    requestedCircuitCount = plans.Count,
+                    queuedCircuitCount = submitted.Count,
+                    skippedCircuitCount = skipped.Count,
+                    jobs = submitted,
+                    skipped
+                });
+            }
+            catch (KeyNotFoundException exception) { return Results.NotFound(new { error = exception.Message }); }
+            catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+        });
         group.MapPost("/spatial/nearest", async (NetworkNearestAssetsRequest request,
             GridSightApiRuntime runtime, HttpContext context) =>
         {
@@ -71,3 +139,4 @@ public static class NetworkAssetApiEndpoints
 }
 public sealed record NetworkDatasetLinkRequest(Guid DatasetId,string? Relationship);
 public sealed record NetworkNearestAssetsRequest(System.Text.Json.JsonElement Geometry, string? AssetType = null, double MaximumDistanceMetres = 500, int? Limit = null);
+\npublic sealed record NetworkAssessmentRequest(Guid AssetId, bool CompareLatestSurveys = false, bool ConfirmVerticalReferenceCompatibility = false, double BufferMeters = 25);\n
