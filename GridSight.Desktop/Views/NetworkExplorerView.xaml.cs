@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using GridSight.Desktop.Services;
@@ -76,10 +77,11 @@ public partial class NetworkExplorerView : UserControl
         FromSupportBox.Text=a.FromSupportId?.ToString()??"";ToSupportBox.Text=a.ToSupportId?.ToString()??"";
         GeometryBox.Text=a.GeometryGeoJson??"";PropertiesBox.Text=JsonSerializer.Serialize(a.Properties,new JsonSerializerOptions{WriteIndented=true});
         SaveButton.Content="Save changes";DeleteButton.IsEnabled=true;
+        AssessSelectedButton.IsEnabled=a.AssetType is "Network" or "Route" or "Circuit";
         _links.Clear();foreach(var link in await _client!.GetNetworkDatasetLinksAsync(a.Id))_links.Add(link);
     }
     private void ClearEditor()
-    {_selected=null;NameBox.Clear();AssetTypeCombo.SelectedIndex=0;ReferenceBox.Clear();ParentIdBox.Clear();StatusBox.Text="In service";FromSupportBox.Clear();ToSupportBox.Clear();GeometryBox.Clear();PropertiesBox.Text="{}";SaveButton.Content="Create asset";DeleteButton.IsEnabled=false;}
+    {_selected=null;NameBox.Clear();AssetTypeCombo.SelectedIndex=0;ReferenceBox.Clear();ParentIdBox.Clear();StatusBox.Text="In service";FromSupportBox.Clear();ToSupportBox.Clear();GeometryBox.Clear();PropertiesBox.Text="{}";SaveButton.Content="Create asset";DeleteButton.IsEnabled=false;AssessSelectedButton.IsEnabled=false;}
     private void New_Click(object sender,RoutedEventArgs e){AssetsGrid.SelectedItem=null;ClearEditor();NameBox.Focus();}
     private async void Save_Click(object sender,RoutedEventArgs e)
     {
@@ -97,6 +99,61 @@ public partial class NetworkExplorerView : UserControl
         try{await _client.DeleteNetworkAssetAsync(_selected.Id);_selected=null;SetStatus("Asset deleted.");await RefreshAsync();}
         catch(Exception ex){SetStatus(ex.Message);}
     }
+    private async void AssessSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null || _selected is null)
+        {
+            SetStatus("Connect to the API and select a Network, Route or Circuit first.");
+            return;
+        }
+        if (_selected.AssetType is not ("Network" or "Route" or "Circuit"))
+        {
+            SetStatus("Select a Network, Route or Circuit to assess its child circuits.");
+            return;
+        }
+        if (!double.TryParse(AssessmentBufferBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var buffer)
+            || !double.IsFinite(buffer) || buffer <= 0 || buffer > 500)
+        {
+            SetStatus("Assessment buffer must be a number greater than 0 and no more than 500 metres.");
+            return;
+        }
+        var compare = CompareLatestSurveysCheckBox.IsChecked == true;
+        var confirm = ConfirmVerticalReferenceCheckBox.IsChecked == true;
+        if (compare && !confirm)
+        {
+            SetStatus("Confirm compatible vertical units and reference before comparing repeat surveys.");
+            return;
+        }
+        AssessSelectedButton.IsEnabled = false;
+        try
+        {
+            SetStatus($"Resolving linked surveys and queueing circuits under '{_selected.Name}'…");
+            var result = await _client.SubmitNetworkAssessmentAsync(new NetworkAssessmentRequestDto
+            {
+                AssetId = _selected.Id,
+                CompareLatestSurveys = compare,
+                ConfirmVerticalReferenceCompatibility = confirm,
+                BufferMeters = buffer
+            });
+            var lines = new List<string>
+            {
+                $"Network assessment {result.AssessmentId}",
+                $"Circuits found: {result.RequestedCircuitCount} • Queued: {result.QueuedCircuitCount} • Skipped: {result.SkippedCircuitCount}"
+            };
+            lines.AddRange(result.Jobs.Select(job => $"QUEUED  {job.CircuitName}  •  job {job.JobId}"));
+            lines.AddRange(result.Skipped.Select(item => $"SKIPPED  {item.CircuitName}  •  {item.Reason}"));
+            SetStatus(string.Join(Environment.NewLine, lines));
+        }
+        catch (Exception exception)
+        {
+            SetStatus(exception.Message);
+        }
+        finally
+        {
+            AssessSelectedButton.IsEnabled = _selected?.AssetType is "Network" or "Route" or "Circuit";
+        }
+    }
+
     private async void LinkDataset_Click(object sender,RoutedEventArgs e)
     {
         if(_client is null||_selected is null||DatasetCombo.SelectedItem is not DatasetDto dataset){SetStatus("Select an asset and a registered survey dataset first.");return;}
