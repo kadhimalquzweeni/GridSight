@@ -27,6 +27,53 @@ public sealed class GridSightDatasetApiClient : IDisposable
         _http.Timeout = TimeSpan.FromMinutes(15);
     }
 
+    public async Task<IReadOnlyList<NetworkAssetDto>> GetNetworkAssetsAsync(string? type = null, string? search = null, CancellationToken token = default)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(type)) query.Add("type=" + Uri.EscapeDataString(type));
+        if (!string.IsNullOrWhiteSpace(search)) query.Add("search=" + Uri.EscapeDataString(search));
+        var suffix = query.Count == 0 ? string.Empty : "?" + string.Join("&", query);
+        using var response = await _http.GetAsync("api/v1/network/assets" + suffix, token);
+        await EnsureSuccessAsync(response, token);
+        return await response.Content.ReadFromJsonAsync<List<NetworkAssetDto>>(JsonOptions, token) ?? [];
+    }
+
+    public async Task<NetworkAssetDto> SaveNetworkAssetAsync(Guid? id, NetworkAssetUpsertDto request, CancellationToken token = default)
+    {
+        using var response = id.HasValue
+            ? await _http.PutAsJsonAsync("api/v1/network/assets/" + id.Value, request, JsonOptions, token)
+            : await _http.PostAsJsonAsync("api/v1/network/assets", request, JsonOptions, token);
+        await EnsureSuccessAsync(response, token);
+        return await response.Content.ReadFromJsonAsync<NetworkAssetDto>(JsonOptions, token)
+            ?? throw new InvalidDataException("The API returned an empty network asset.");
+    }
+
+    public async Task DeleteNetworkAssetAsync(Guid id, CancellationToken token = default)
+    {
+        using var response = await _http.DeleteAsync("api/v1/network/assets/" + id, token);
+        await EnsureSuccessAsync(response, token);
+    }
+
+    public async Task<IReadOnlyList<NetworkDatasetLinkDto>> GetNetworkDatasetLinksAsync(Guid assetId, CancellationToken token = default)
+    {
+        using var response = await _http.GetAsync("api/v1/network/assets/" + assetId + "/datasets", token);
+        await EnsureSuccessAsync(response, token);
+        return await response.Content.ReadFromJsonAsync<List<NetworkDatasetLinkDto>>(JsonOptions, token) ?? [];
+    }
+
+    public async Task AddNetworkDatasetLinkAsync(Guid assetId, Guid datasetId, string relationship, CancellationToken token = default)
+    {
+        using var response = await _http.PostAsJsonAsync("api/v1/network/assets/" + assetId + "/datasets",
+            new NetworkDatasetLinkRequestDto { DatasetId = datasetId, Relationship = relationship }, JsonOptions, token);
+        await EnsureSuccessAsync(response, token);
+    }
+
+    public async Task RemoveNetworkDatasetLinkAsync(Guid linkId, CancellationToken token = default)
+    {
+        using var response = await _http.DeleteAsync("api/v1/network/dataset-links/" + linkId, token);
+        await EnsureSuccessAsync(response, token);
+    }
+
     public async Task<IReadOnlyList<DatasetDto>> GetDatasetsAsync(string? type, string? name, CancellationToken token = default)
     {
         var query = new List<string> { "limit=500" };
@@ -245,4 +292,45 @@ public sealed record DatasetAnalysisRequest
     public double ChangeCellSizeMetres { get; init; } = 2;
     public double ChangeHeightThresholdSourceUnits { get; init; } = 0.5;
     public bool ConfirmVerticalReferenceCompatibility { get; init; }
+}
+
+public sealed record NetworkAssetDto
+{
+    public Guid Id { get; init; }
+    public string AssetType { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public Guid? ParentId { get; init; }
+    public string? ExternalReference { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string? GeometryGeoJson { get; init; }
+    public Guid? FromSupportId { get; init; }
+    public Guid? ToSupportId { get; init; }
+    public Dictionary<string, string> Properties { get; init; } = [];
+    public DateTimeOffset CreatedAtUtc { get; init; }
+    public DateTimeOffset UpdatedAtUtc { get; init; }
+}
+public sealed record NetworkAssetUpsertDto
+{
+    public string AssetType { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public Guid? ParentId { get; init; }
+    public string? ExternalReference { get; init; }
+    public string? Status { get; init; }
+    public string? GeometryGeoJson { get; init; }
+    public Guid? FromSupportId { get; init; }
+    public Guid? ToSupportId { get; init; }
+    public Dictionary<string, string>? Properties { get; init; }
+}
+public sealed record NetworkDatasetLinkRequestDto { public Guid DatasetId { get; init; } public string Relationship { get; init; } = "Survey"; }
+public sealed record NetworkDatasetLinkDto
+{
+    public Guid Id { get; init; }
+    public Guid NetworkAssetId { get; init; }
+    public Guid DatasetId { get; init; }
+    public string Relationship { get; init; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string DatasetType { get; init; } = string.Empty;
+    public DateOnly? SurveyDate { get; init; }
+    public int Version { get; init; }
 }
