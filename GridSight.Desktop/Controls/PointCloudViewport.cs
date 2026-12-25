@@ -440,7 +440,7 @@ public sealed class PointCloudViewport : FrameworkElement
             if (point.Classification == 2 && !ShowGround) continue;
             if (point.Classification is 3 or 4 or 5 && !ShowVegetation) continue;
             var projected = Project(new CloudCoordinate(point.X, point.Y, point.Z), cosYaw, sinYaw, cosPitch, fit, cx, cy);
-            if (!IsVisible(projected)) continue;
+            if (!IsPointWithinViewport(projected)) continue;
             dc.DrawEllipse(GetPointBrush(point.Colour), null, projected, 1.6, 1.6);
             renderedCount++;
         }
@@ -451,7 +451,7 @@ public sealed class PointCloudViewport : FrameworkElement
             if (asset.AssetType is "vegetation_observation" or "vegetation_change")
             {
                 var position = Project(asset.Anchor, cosYaw, sinYaw, cosPitch, fit, cx, cy);
-                if (IsVisible(position))
+                if (IsPointWithinViewport(position))
                 {
                     var colour = asset.Pen.Brush;
                     dc.DrawEllipse(colour, null, position, 3.8, 3.8);
@@ -493,7 +493,7 @@ public sealed class PointCloudViewport : FrameworkElement
         _ => true
     };
 
-    private bool IsVisible(Point point) => point.X >= -10 && point.X <= ActualWidth + 10 && point.Y >= -10 && point.Y <= ActualHeight + 10;
+    private bool IsPointWithinViewport(Point point) => point.X >= -10 && point.X <= ActualWidth + 10 && point.Y >= -10 && point.Y <= ActualHeight + 10;
 
     private Point Project(CloudCoordinate coordinate, double cosYaw, double sinYaw, double cosPitch, double fit, double cx, double cy)
     {
