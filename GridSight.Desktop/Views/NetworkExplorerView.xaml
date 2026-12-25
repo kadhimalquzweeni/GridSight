@@ -24,7 +24,7 @@
       </StackPanel>
      </DockPanel>
      <DataGrid x:Name="AssetsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="AssetsGrid_SelectionChanged">
-      <DataGrid.Columns><DataGridTextColumn Header="ASSET" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="TYPE" Binding="{Binding AssetType}" Width="85"/><DataGridTextColumn Header="REFERENCE" Binding="{Binding ExternalReference}" Width="110"/><DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="100"/></DataGrid.Columns>
+      <DataGrid.Columns><DataGridTextColumn Header="ASSET" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="210"/><DataGridTextColumn Header="TYPE" Binding="{Binding AssetType}" Width="85"/><DataGridTextColumn Header="REFERENCE" Binding="{Binding ExternalReference}" Width="110"/><DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="100"/></DataGrid.Columns>
      </DataGrid>
      <StackPanel Grid.Row="2" Margin="0,10,0,0"><TextBlock x:Name="StatusText" Text="Connect to the GridSight API to manage utility network assets." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/><TextBlock Text="Hierarchy: Network → Route → Circuit → Span / Support" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,6,0,0"/></StackPanel>
     </Grid>
