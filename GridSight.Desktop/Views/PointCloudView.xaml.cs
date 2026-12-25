@@ -31,6 +31,7 @@ public partial class PointCloudView : UserControl
             PointCloudCanvas.ClearNetworkModel();
             PointCloudCanvas.ClearTerrainModel();
             PointCloudCanvas.ClearChangeModel();
+            ClearScenarioManifest();
             _profile.Clear();
             DrawElevationProfile();
             PointCloudStatusText.Text = "No 3D preview found. Run a LiDAR analysis first.";
@@ -66,7 +67,8 @@ public partial class PointCloudView : UserControl
             else PointCloudCanvas.ClearChangeModel();
             RefreshAssetRegister();
             LoadElevationProfile(Path.Combine(directory, "elevation_profile.csv"));
-            PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets • {PointCloudCanvas.TerrainLineCount:N0} terrain lines";
+            var scenarioLabel = ScenarioComboBox.SelectedItem is ScenarioOption selectedScenario ? $" • {selectedScenario.Name}" : string.Empty;
+            PointCloudStatusText.Text = $"{PointCloudCanvas.PointCount:N0} points • {PointCloudCanvas.AssetCount:N0} inspectable assets • {PointCloudCanvas.TerrainLineCount:N0} terrain lines{scenarioLabel}";
         }
         catch (Exception exception)
         {

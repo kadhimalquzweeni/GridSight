@@ -378,7 +378,7 @@ def generate_conductor_scenarios(
     if not comparison_frame.empty:
         reference = comparison_frame.loc[comparison_frame["scenario_id"] == "reference"].set_index("corridor_id")
         comparison_frame["change_in_review_points_vs_reference"] = comparison_frame.apply(
-            lambda row: int(row["points_within_review_distance"] - reference.loc[row["corridor_id"], "points_within_review"])
+            lambda row: int(row["points_within_review_distance"] - reference.loc[row["corridor_id"], "points_within_review_distance"])
             if row["corridor_id"] in reference.index else 0, axis=1
         )
     comparison_frame.to_csv(comparison_csv, index=False)
