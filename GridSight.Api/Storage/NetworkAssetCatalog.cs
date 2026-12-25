@@ -60,6 +60,8 @@ public sealed class NetworkAssetCatalog
     {
         await Ready(token);await _gate.WaitAsync(token);
         try {var i=_assets.FindIndex(x=>x.Id==id);if(i<0)return null;var n=Normalize(request);Validate(n,id);var old=_assets[i];
+            if(_assets.Any(x=>x.ParentId==id)&&(n.Type!=old.AssetType||n.Parent!=old.ParentId))throw new InvalidOperationException("An asset with children cannot change type or parent.");
+            if(_assets.Any(x=>x.FromSupportId==id||x.ToSupportId==id)&&n.Type!="Support")throw new InvalidOperationException("A support referenced by a span cannot change asset type.");
             var a=old with {AssetType=n.Type,Name=n.Name,ParentId=n.Parent,ExternalReference=n.Reference,Status=n.Status,GeometryGeoJson=n.Geometry,FromSupportId=n.From,ToSupportId=n.To,Properties=n.Properties,UpdatedAtUtc=DateTimeOffset.UtcNow};
             _assets[i]=a;await Save(token);return a;
         } finally {_gate.Release();}
