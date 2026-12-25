@@ -140,7 +140,7 @@ public partial class NetworkExplorerView : UserControl
                 $"Network assessment {result.AssessmentId}",
                 $"Circuits found: {result.RequestedCircuitCount} • Queued: {result.QueuedCircuitCount} across {result.QueuedJobCount} jobs • Skipped: {result.SkippedCircuitCount}"
             };
-            lines.AddRange(result.Jobs.Select(job => $"QUEUED  {string.Join(", ", job.CircuitNames)}  •  job {job.JobId}"));
+            lines.AddRange(result.Jobs.Select(job => $"QUEUED  {string.Join(", ", job.CircuitNames)}  •  {job.InputDatasetType}  •  {(job.BaselinePointCloudDatasetId.HasValue ? "repeat-survey comparison" : "current survey only")}  •  job {job.JobId}"));
             lines.AddRange(result.Skipped.Select(item => $"SKIPPED  {item.CircuitName}  •  {item.Reason}"));
             SetStatus(string.Join(Environment.NewLine, lines));
         }
