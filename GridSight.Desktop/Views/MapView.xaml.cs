@@ -10,12 +10,44 @@ public partial class MapView : System.Windows.Controls.UserControl
     private const string ObservationLayerName = "Observations";
     private const string WorkPlanLayerName = "Vegetation work plan";
     private bool _hasWorkPlanLayer;
+    private bool _hasNetworkLayer;
 
     public MapView()
     {
         InitializeComponent();
         MapCanvas.FeatureSelected += MapCanvas_FeatureSelected;
         Loaded += (_, _) => MapCanvas.FitToData();
+    }
+
+    public void LoadNetworkMap(string networkGeoJsonPath)
+    {
+        MapCanvas.ClearLayers();
+        _hasNetworkLayer = false;
+        NetworkLayerButton.Visibility = Visibility.Collapsed;
+        CorridorLayerButton.Visibility = Visibility.Visible;
+        ObservationLayerButton.Visibility = Visibility.Visible;
+        WorkPlanLayerButton.Visibility = Visibility.Visible;
+        _hasWorkPlanLayer = false;
+        _hasNetworkLayer = false;
+        FeatureNameText.Text = "No asset selected";
+        FeatureTypeText.Text = "Select a network asset on the map.";
+        FeatureDetailsText.Text = "Click a support, span or other mapped asset to inspect its attributes.";
+        if (!File.Exists(networkGeoJsonPath))
+            throw new FileNotFoundException("The network map GeoJSON was not found.", networkGeoJsonPath);
+        MapCanvas.AddGeoJsonLayer("Network assets", networkGeoJsonPath,
+            Color.FromRgb(57, 182, 165), Color.FromArgb(80, 57, 182, 165), maximumFeatures: 20000);
+        _hasNetworkLayer = true;
+        NetworkLayerButton.Visibility = Visibility.Visible;
+        CorridorLayerButton.Visibility = Visibility.Collapsed;
+        ObservationLayerButton.Visibility = Visibility.Collapsed;
+        WorkPlanLayerButton.Visibility = Visibility.Collapsed;
+        MapCanvas.FitToData();
+        NetworkLayerButton.IsEnabled = true;
+        MapStatusText.Text = $"{MapCanvas.FeatureCount:N0} network assets loaded from PostGIS.";
+        MapSourceText.Text = "Source: PostgreSQL / PostGIS network asset register" +
+            Environment.NewLine + networkGeoJsonPath;
+        NetworkLayerButton.Content = "●  Network assets";
+        NetworkLayerButton.Opacity = 1d;
     }
 
     public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null)
@@ -121,6 +153,10 @@ public partial class MapView : System.Windows.Controls.UserControl
 
     private void UpdateLayerButtons()
     {
+        var networkVisible = MapCanvas.IsLayerVisible("Network assets");
+        NetworkLayerButton.IsEnabled = _hasNetworkLayer;
+        NetworkLayerButton.Content = (networkVisible ? "●" : "○") + "  Network assets";
+        NetworkLayerButton.Opacity = networkVisible ? 1d : 0.55d;
         var corridorVisible = MapCanvas.IsLayerVisible(CorridorLayerName);
         var observationsVisible = MapCanvas.IsLayerVisible(ObservationLayerName);
         var workPlanVisible = MapCanvas.IsLayerVisible(WorkPlanLayerName);
@@ -131,6 +167,12 @@ public partial class MapView : System.Windows.Controls.UserControl
         WorkPlanLayerButton.IsEnabled = _hasWorkPlanLayer;
         WorkPlanLayerButton.Content = (workPlanVisible ? "●" : "○") + "  Work plan";
         WorkPlanLayerButton.Opacity = workPlanVisible ? 1d : 0.55d;
+    }
+
+    private void NetworkLayerButton_Click(object sender, RoutedEventArgs e)
+    {
+        MapCanvas.SetLayerVisibility("Network assets", !MapCanvas.IsLayerVisible("Network assets"));
+        UpdateLayerButtons();
     }
 
     private void CorridorLayerButton_Click(object sender, RoutedEventArgs e)
