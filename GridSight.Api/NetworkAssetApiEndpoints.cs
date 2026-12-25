@@ -13,7 +13,7 @@ public static class NetworkAssetApiEndpoints
             var a=await runtime.NetworkAssets.GetAssetAsync(id,context.RequestAborted);return a is null?Results.NotFound():Results.Ok(a);});
         group.MapPost("/assets",async(NetworkAssetUpsertRequest request,GridSightApiRuntime runtime,HttpContext context)=>{
             try{var a=await runtime.NetworkAssets.CreateAsync(request,context.RequestAborted);return Results.Created($"/api/v1/network/assets/{a.Id}",a);}
-            catch(ArgumentException e){return Results.BadRequest(new{error=e.Message});}catch(System.Text.Json.JsonException e){return Results.BadRequest(new{error=e.Message});}});
+            catch(ArgumentException e){return Results.BadRequest(new{error=e.Message});}catch(InvalidOperationException e){return Results.Conflict(new{error=e.Message});}catch(System.Text.Json.JsonException e){return Results.BadRequest(new{error=e.Message});}});
         group.MapPut("/assets/{id:guid}",async(Guid id,NetworkAssetUpsertRequest request,GridSightApiRuntime runtime,HttpContext context)=>{
             try{var a=await runtime.NetworkAssets.UpdateAsync(id,request,context.RequestAborted);return a is null?Results.NotFound():Results.Ok(a);}
             catch(ArgumentException e){return Results.BadRequest(new{error=e.Message});}catch(System.Text.Json.JsonException e){return Results.BadRequest(new{error=e.Message});}});
