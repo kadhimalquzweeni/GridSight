@@ -1,10 +1,9 @@
 using System.Text.Json;
 using Npgsql;
-using NpgsqlTypes;
 
 namespace GridSight.Api.Storage;
 
-/// <summary>PostGIS-backed network asset register. All geometries are stored in WGS84.</summary>
+/// <summary>A network asset matched by a PostGIS proximity query.</summary>
 public sealed record NetworkAssetSpatialMatch(NetworkAsset Asset, double DistanceMetres);
 
 /// <summary>PostGIS-backed network asset register. All geometries are stored in WGS84.</summary>
@@ -61,6 +60,7 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
                     CREATE INDEX IF NOT EXISTS ix_network_assets_parent ON network_assets(parent_id);
                     CREATE INDEX IF NOT EXISTS ix_network_assets_type_status ON network_assets(asset_type, status);
                     CREATE INDEX IF NOT EXISTS ix_network_assets_geometry ON network_assets USING GIST(geometry);
+                    CREATE INDEX IF NOT EXISTS ix_network_assets_geography ON network_assets USING GIST ((geometry::geography));
                     CREATE INDEX IF NOT EXISTS ix_network_dataset_associations_asset ON network_dataset_associations(network_asset_id);
                     CREATE INDEX IF NOT EXISTS ix_network_dataset_associations_dataset ON network_dataset_associations(dataset_id);
                     """;
