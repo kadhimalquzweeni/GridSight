@@ -27,6 +27,21 @@ public sealed class GridSightDatasetApiClient : IDisposable
         _http.Timeout = TimeSpan.FromMinutes(15);
     }
 
+    public async Task DownloadNetworkMapAsync(string destinationPath, Guid? networkId = null, CancellationToken token = default)
+    {
+        var fullPath = Path.GetFullPath(destinationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        var query = networkId.HasValue ? "?networkId=" + Uri.EscapeDataString(networkId.Value.ToString()) + "&limit=20000" : "?limit=20000";
+        using var response = await _http.GetAsync("api/v1/network/map" + query,
+            HttpCompletionOption.ResponseHeadersRead, token);
+        await EnsureSuccessAsync(response, token);
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var destination = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, 1024 * 1024, token);
+        await destination.FlushAsync(token);
+    }
+
     public async Task<IReadOnlyList<NetworkAssetDto>> GetNetworkAssetsAsync(string? type = null, string? search = null, CancellationToken token = default)
     {
         var query = new List<string>();
