@@ -16,6 +16,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     private string? _repositoryRoot;
     private string? _configurationPath;
     private GridSightDatasetCatalog? _datasets;
+    private NetworkAssetCatalog? _networkAssets;
     private readonly SemaphoreSlim _previewGate = new(1, 1);
 
     public GridSightJobQueue Queue => _queue ?? throw new InvalidOperationException("GridSight API runtime has not started.");
@@ -24,6 +25,7 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
     public string OutputRoot { get; private set; } = string.Empty;
     public string DatasetRoot { get; private set; } = string.Empty;
     public GridSightDatasetCatalog Datasets => _datasets ?? throw new InvalidOperationException("GridSight dataset catalogue has not started.");
+    public NetworkAssetCatalog NetworkAssets => _networkAssets ?? throw new InvalidOperationException("GridSight network asset catalogue has not started.");
     public string InputRoot { get; private set; } = string.Empty;
     public bool IsWorkerLeaseHeld => _workerLease?.IsHeld == true;
 
@@ -44,6 +46,8 @@ public sealed class GridSightApiRuntime : IHostedService, IAsyncDisposable
         Directory.CreateDirectory(OutputRoot);
         _datasets = new GridSightDatasetCatalog(DatasetRoot);
         await _datasets.InitializeAsync(cancellationToken);
+        _networkAssets = new NetworkAssetCatalog(Path.Combine(DatasetRoot, "network-assets"));
+        await _networkAssets.InitializeAsync(cancellationToken);
 
         _repository = CreateRepository();
         await _repository.InitializeAsync(cancellationToken);

@@ -14,6 +14,7 @@ public static class ApiEndpoints
 
         var api = endpoints.MapGroup("/api/v1");
         api.MapGridSightDatasetEndpoints();
+        api.MapGridSightNetworkAssetEndpoints();
 
         api.MapPost("/jobs", async (
             SubmitAnalysisRequest request,
