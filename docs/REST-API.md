@@ -52,6 +52,11 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | GET | `/health` | Basic health and worker lease status |
 | POST | `/api/v1/jobs` | Submit an analysis |
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
+| GET | `/api/v1/network/tree` | Browse Network → Route → Circuit → Span / Support hierarchy |
+| GET | `/api/v1/network/assets?type=Circuit&search=North` | Search network asset register |
+| POST / PUT / DELETE | `/api/v1/network/assets` | Create, update or delete network assets |
+| GET / POST | `/api/v1/network/assets/{id}/datasets` | List or link registered survey datasets |
+| DELETE | `/api/v1/network/dataset-links/{linkId}` | Remove a survey association |
 | GET | `/api/v1/datasets?limit=100&datasetType=PointCloud&name=North` | Filter datasets by type/name and list versions |
 | GET | `/api/v1/datasets/{datasetId}/preview` | Retrieve spatial extent as a polygon and its CRS metadata |\n| GET | `/api/v1/datasets/{datasetId}/point-cloud-preview?maxPoints=100000` | Generate/download a bounded classification-coloured PLY preview from a registered LAS/LAZ dataset |
 | GET | `/api/v1/datasets/{datasetId}/versions` | Compare registered versions of a dataset |
