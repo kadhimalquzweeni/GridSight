@@ -23,6 +23,7 @@ All endpoints require X-GridSight-Api-Key.
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /api/v1/network/tree | Hierarchical network tree |\n| GET | /api/v1/network/map?networkId={id} | PostGIS-backed GeoJSON map layer, optionally filtered by network, type and WGS84 bounding box |
+| POST | /api/v1/network/spatial/nearest | Find nearest mapped assets to a WGS84 point using metre-based geography distance |
 | GET | /api/v1/network/assets?type=Circuit&search=North | Filter asset register |
 | GET | /api/v1/network/assets/{id} | Asset details |
 | POST | /api/v1/network/assets | Create an asset |
@@ -57,3 +58,21 @@ $map = Invoke-RestMethod -Uri "http://127.0.0.1:5080/api/v1/network/map?networkI
 ~~~
 
 SQLite deployments return HTTP 501 for this spatial map endpoint; CRUD and asset-register operations remain available through the JSON catalogue.
+
+
+## Nearest asset search
+
+The PostGIS endpoint accepts a GeoJSON Point and returns the nearest matching mapped assets with their measured geodesic distance in metres. It uses PostGIS geography calculations, so the distance is not a raw degree measurement.
+
+~~~powershell
+$request = @{
+    geometry = @{ type = "Point"; coordinates = @(-1.5, 54.2) }
+    assetType = "Support"
+    maximumDistanceMetres = 500
+    limit = 10
+} | ConvertTo-Json -Depth 5
+
+$matches = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/network/spatial/nearest" -Headers $headers -ContentType "application/json" -Body $request
+~~~
+
+The search requires a WGS84 point, a maximum distance greater than zero and no more than 100 km, and a result limit from 1 to 100. Only assets with registered geometry can be returned.
