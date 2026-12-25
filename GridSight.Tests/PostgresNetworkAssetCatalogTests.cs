@@ -80,4 +80,4 @@ public sealed class PostgresNetworkAssetCatalogTests
 }
 
 [CollectionDefinition("PostGIS network asset catalogue", DisableParallelization = true)]
-public sealed class PostgisNetworkAssetCollection;
+public sealed class PostgisNetworkAssetCollection { }
