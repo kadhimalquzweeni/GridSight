@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         DatasetBrowserView.StatusChanged += (_, message) => DatabaseStatusText.Text = message;
         DatasetBrowserView.PointCloudPreviewReady += OpenDatasetPointCloudPreview;
         NetworkExplorerView.StatusChanged += message => DatabaseStatusText.Text = message;
+        NetworkExplorerView.NetworkMapReady += OpenNetworkMap;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
