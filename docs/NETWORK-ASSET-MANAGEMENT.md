@@ -41,7 +41,7 @@ $route = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5080/api/v1/netwo
 
 ## Desktop
 
-The Network assets workspace provides a searchable register, create/update/delete forms, parent IDs, optional geometry and properties, support endpoints for spans, and survey association management.
+The Network assets workspace provides a searchable register, create/update/delete forms, parent IDs, optional geometry and properties, support endpoints for spans, and survey association management. On PostgreSQL deployments, its Open network map action downloads the PostGIS network GeoJSON layer into the existing interactive map workspace, where supports, spans and other mapped assets can be selected to inspect their attributes.
 
 This is a lightweight operational asset register, not a utility network GIS topology engine. It does not calculate electrical connectivity, network impedance, conductor loading or statutory clearances.
 
