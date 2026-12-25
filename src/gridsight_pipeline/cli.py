@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--scenario-monitor-distance-metres", type=float, default=10.0, help="Scenario work-plan monitor band (default: 10 m)")
     parser.add_argument("--priority-review-distance-metres", type=float, default=5.0, help="Illustrative work-planning review band (default: 5 m)")
     parser.add_argument("--planned-review-distance-metres", type=float, default=10.0, help="Illustrative work-planning monitor band (default: 10 m)")
+    parser.add_argument("--growth-search-radius-metres", type=float, default=25.0, help="Maximum distance for associating repeat-survey growth cells with spans (default: 25 m)")
     parser.add_argument("--ground-search-distance", type=float, default=10.0, help="Maximum ground-reference distance in metres (default: 10)")
     parser.add_argument("--quality-grid-cell-size-metres", type=float, default=10.0, help="Grid size for ground-return coverage checks (default: 10 m)")
     parser.add_argument("--alignment-threshold-source-units", type=float, default=0.5, help="Repeat-survey ground-surface review threshold in source Z units (default: 0.5)")
@@ -370,6 +371,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             logging.info("Survey quality summary: %s", quality_result["summary_json_path"])
             logging.info("Survey quality by corridor: %s", quality_result["corridor_csv_path"])
             logging.info("Survey quality warnings: %d", quality_result["warning_count"])
+
+            if args.network_model:
+                from gridsight_pipeline.network_intelligence import assess_network_vegetation_intelligence
+                intelligence_result = assess_network_vegetation_intelligence(
+                    Path(args.output) / "vegetation_work_plan.csv",
+                    Path(args.output) / "vegetation_work_plan.geojson",
+                    args.output,
+                    change_geojson=(Path(args.output) / "vegetation_changes.geojson") if args.baseline_point_cloud else None,
+                    quality_summary_json=quality_result["summary_json_path"],
+                    growth_search_radius_metres=args.growth_search_radius_metres,
+                )
+                logging.info("Network vegetation intelligence: %s", intelligence_result["csv_path"])
+                logging.info("Network intelligence map layer: %s", intelligence_result["geojson_path"])
+                logging.info("Scored spans: %d / %d", intelligence_result["scored_span_count"], intelligence_result["span_count"])
         except Exception:
             logging.exception("Survey data-quality assessment failed")
             return 1
@@ -398,6 +413,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             work_plan_csv = Path(args.output) / "vegetation_work_plan.csv"
             if work_plan_csv.is_file():
                 summary_paths.append(work_plan_csv)
+            intelligence_csv = Path(args.output) / "network_vegetation_intelligence.csv"
+            if intelligence_csv.is_file():
+                summary_paths.append(intelligence_csv)
             for scenario_name in ("scenario_comparison.csv", "scenario_work_plan.csv"):
                 scenario_csv = Path(args.output) / scenario_name
                 if scenario_csv.is_file():
