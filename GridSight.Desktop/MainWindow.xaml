@@ -8,55 +8,68 @@
         Background="{StaticResource CanvasBrush}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="238"/>
+            <ColumnDefinition Width="246"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="#131F28" BorderBrush="#2B3B47" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="#111C25" BorderBrush="#2B3B47" BorderThickness="0,0,1,0">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Top" Margin="22,24,18,25">
+                <StackPanel DockPanel.Dock="Top" Margin="22,25,18,25">
                     <StackPanel Orientation="Horizontal">
-                        <Border Width="38" Height="38" CornerRadius="9" Background="#1F756D">
-                            <TextBlock Text="G" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Width="40" Height="40" CornerRadius="10" Background="#1F756D">
+                            <TextBlock Text="G" Foreground="#FFFFFF" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="GRIDSIGHT" FontSize="17" FontWeight="Bold"/>
-                            <TextBlock Text="CORRIDOR INTELLIGENCE" FontSize="9" Foreground="{StaticResource MutedBrush}"/>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="GRIDSIGHT" Foreground="#F1F6F9" FontSize="17" FontWeight="Bold" CharacterSpacing="90"/>
+                            <TextBlock Text="UTILITY INTELLIGENCE" Foreground="#91A5B2" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,0"/>
                         </StackPanel>
                     </StackPanel>
+                    <Border Background="#1B2A34" CornerRadius="6" Padding="10,8" Margin="0,22,0,0">
+                        <StackPanel>
+                            <TextBlock Text="WORKSPACE" Foreground="#8FA4B1" FontSize="9" FontWeight="Bold"/>
+                            <TextBlock Text="Corridor operations" Foreground="#EAF1F5" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
+
                 <StackPanel DockPanel.Dock="Bottom" Margin="18,12,18,20">
                     <Border Height="1" Background="#2B3B47" Margin="0,0,0,14"/>
-                    <TextBlock Text="WORKSPACE STATUS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="DatabaseStatusText" Text="Checking database…" FontSize="12" Margin="0,7,0,3"/>
-                    <Button x:Name="ConfigurePostgresButton" Content="Start / connect PostgreSQL"
+                    <TextBlock Text="SYSTEM STATUS" Foreground="#91A5B2" FontSize="9" FontWeight="Bold"/>
+                    <TextBlock x:Name="DatabaseStatusText" Text="Checking database…" Foreground="#EAF1F5" FontSize="12" Margin="0,7,0,3" TextWrapping="Wrap"/>
+                    <Button x:Name="ConfigurePostgresButton" Content="Connect PostgreSQL"
                             Style="{StaticResource NavButton}" FontSize="11" MinHeight="36"
                             Padding="8,6" Margin="0,5,0,3"
                             ToolTip="Check Docker Desktop, start the PostGIS container and connect GridSight."
                             Click="ConfigurePostgresImproved_Click"/>
-                    <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="11"
-                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                               MaxHeight="92" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="PythonStatusText" Text="Python pipeline ready" FontSize="10"
+                               Foreground="#91A5B2" TextWrapping="Wrap" MaxHeight="92" Margin="0,6,0,0"/>
                 </StackPanel>
-                <StackPanel Margin="12,0">
-                    <TextBlock Text="WORKSPACE" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
-                    <Button x:Name="DashboardNavButton" Content="▦   Overview" Style="{StaticResource NavButton}" Click="DashboardNavButton_Click"/>
-                    <Button x:Name="MapNavButton" Content="⌖   Interactive map" Style="{StaticResource NavButton}" Click="MapNavButton_Click"/>
-                    <Button x:Name="PointCloudNavButton" Content="◉   3D point cloud" Style="{StaticResource NavButton}" Click="PointCloudNavButton_Click"/>
-                    <Button x:Name="AnalysisNavButton" Content="＋   New analysis" Style="{StaticResource NavButton}" Click="AnalysisNavButton_Click"/>
-                    <Button x:Name="HistoryNavButton" Content="◷   Analysis history" Style="{StaticResource NavButton}" Click="HistoryNavButton_Click"/>
-                    <Button x:Name="DatasetBrowserNavButton" Content="▤   Dataset browser" Style="{StaticResource NavButton}" Click="DatasetBrowserNavButton_Click"/>
-                    <Button x:Name="NetworkExplorerNavButton" Content="⌘   Network assets" Style="{StaticResource NavButton}" Click="NetworkExplorerNavButton_Click"/>
-                    <Button x:Name="TerminalNavButton" Content="⌘   PowerShell" Style="{StaticResource NavButton}" Click="TerminalNavButton_Click"/>
-                    <Border Height="1" Background="#2B3B47" Margin="12,18,12,16"/>
-                    <TextBlock Text="DATA &amp; OUTPUTS" FontSize="10" Foreground="{StaticResource MutedBrush}" FontWeight="SemiBold" Margin="13,0,0,10"/>
-                    <Button Content="▧   Open output folder" Style="{StaticResource NavButton}" Click="OpenOutputFolder_Click"/>
-                    <Button Content="◩   Open latest report" Style="{StaticResource NavButton}" Click="OpenLatestReport_Click"/>
-                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12,0">
+                        <TextBlock Text="WORKSPACE" Foreground="#8297A4" FontSize="9" FontWeight="Bold" Margin="13,0,0,9"/>
+                        <Button x:Name="DashboardNavButton" Content="▦   Overview" Style="{StaticResource NavButton}" Click="DashboardNavButton_Click"/>
+                        <Button x:Name="MapNavButton" Content="⌖   Interactive map" Style="{StaticResource NavButton}" Click="MapNavButton_Click"/>
+                        <Button x:Name="PointCloudNavButton" Content="◉   3D point cloud" Style="{StaticResource NavButton}" Click="PointCloudNavButton_Click"/>
+                        <Button x:Name="AnalysisNavButton" Content="＋   New analysis" Style="{StaticResource NavButton}" Click="AnalysisNavButton_Click"/>
+                        <Button x:Name="HistoryNavButton" Content="◷   Analysis history" Style="{StaticResource NavButton}" Click="HistoryNavButton_Click"/>
+                        <Border Height="1" Background="#2B3B47" Margin="12,14,12,14"/>
+                        <TextBlock Text="DATA MANAGEMENT" Foreground="#8297A4" FontSize="9" FontWeight="Bold" Margin="13,0,0,9"/>
+                        <Button x:Name="DatasetBrowserNavButton" Content="▤   Dataset browser" Style="{StaticResource NavButton}" Click="DatasetBrowserNavButton_Click"/>
+                        <Button x:Name="NetworkExplorerNavButton" Content="⌘   Network assets" Style="{StaticResource NavButton}" Click="NetworkExplorerNavButton_Click"/>
+                        <Border Height="1" Background="#2B3B47" Margin="12,14,12,14"/>
+                        <TextBlock Text="DEVELOPER TOOLS" Foreground="#8297A4" FontSize="9" FontWeight="Bold" Margin="13,0,0,9"/>
+                        <Button x:Name="TerminalNavButton" Content="⌘   PowerShell" Style="{StaticResource NavButton}" Click="TerminalNavButton_Click"/>
+                        <Border Height="1" Background="#2B3B47" Margin="12,14,12,14"/>
+                        <TextBlock Text="QUICK ACCESS" Foreground="#8297A4" FontSize="9" FontWeight="Bold" Margin="13,0,0,9"/>
+                        <Button Content="▧   Open output folder" Style="{StaticResource NavButton}" Click="OpenOutputFolder_Click"/>
+                        <Button Content="◩   Open latest report" Style="{StaticResource NavButton}" Click="OpenLatestReport_Click"/>
+                    </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Margin="28,22,28,18">
+        <Grid Grid.Column="1" Margin="30,24,30,22">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -64,12 +77,11 @@
             <Grid Grid.Row="0" Margin="0,0,0,22">
                 <StackPanel>
                     <TextBlock x:Name="PageEyebrowText" Text="WORKSPACE / OVERVIEW" Foreground="{StaticResource AccentBrush}" FontSize="10" FontWeight="Bold"/>
-                    <TextBlock x:Name="PageTitleText" Text="Corridor overview" FontSize="27" FontWeight="SemiBold" Margin="0,5,0,0"/>
-                    <TextBlock x:Name="PageSubtitleText" Text="Monitor analysis activity and inspect generated geospatial outputs." Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="PageTitleText" Text="Corridor overview" Foreground="#F1F6F9" FontSize="28" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="PageSubtitleText" Text="Monitor analysis activity and inspect generated geospatial outputs." Foreground="#AABBC5" FontSize="13" Margin="0,5,0,0"/>
                 </StackPanel>
                 <Button Content="＋  New analysis" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AnalysisNavButton_Click"/>
             </Grid>
-
             <Grid Grid.Row="1">
                 <views:DashboardView x:Name="DashboardView" Visibility="Visible"/>
                 <views:MapView x:Name="MapView" Visibility="Collapsed"/>
