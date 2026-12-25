@@ -45,6 +45,7 @@ public sealed class NetworkAssetCatalogTests
    var n=await c.CreateAsync(new("Network","N",null,null,null,null,null,null,null));
    var r=await c.CreateAsync(new("Route","R",n.Id,null,null,null,null,null,null));
    var circuit=await c.CreateAsync(new("Circuit","C",r.Id,null,null,null,null,null,null));
+   var otherCircuit=await c.CreateAsync(new("Circuit","C2",r.Id,null,null,null,null,null,null));
    var a=await c.CreateAsync(new("Support","A",circuit.Id,null,null,null,null,null,null));
    var b=await c.CreateAsync(new("Support","B",circuit.Id,null,null,null,null,null,null));
    await c.CreateAsync(new("Span","A-B",circuit.Id,null,null,null,a.Id,b.Id,null));
