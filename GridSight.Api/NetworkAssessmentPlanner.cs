@@ -96,8 +96,6 @@ public static class NetworkAssessmentPlanner
             string? skip = corridor is null ? "No Corridor dataset is linked to this circuit, its route, network or spans."
                 : input is null ? "No PointCloud or Vegetation dataset is linked to this circuit, its route, network or spans."
                 : null;
-            if (compareLatestSurveys && inputType == "PointCloud" && baseline is null)
-                skip = "Repeat-survey comparison was requested, but no baseline PointCloud dataset could be resolved.";
             plans.Add(new NetworkCircuitAssessmentPlan(circuit.Id, circuit.Name, route?.Name ?? "Unassigned route",
                 network?.Name ?? "Unassigned network", corridor?.Id, input?.Id, inputType,
                 baseline?.Id, skip));
