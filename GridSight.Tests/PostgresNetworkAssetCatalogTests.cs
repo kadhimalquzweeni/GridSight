@@ -39,6 +39,11 @@ public sealed class PostgresNetworkAssetCatalogTests
             Assert.Equal("FeatureCollection", document.RootElement.GetProperty("type").GetString());
             Assert.Equal(3, document.RootElement.GetProperty("features").GetArrayLength());
 
+            var nearest = await catalog.FindNearestAssetsAsync(
+                """{"type":"Point","coordinates":[-1.5,54.2]}""", "Support", 10, 5);
+            Assert.Equal(first.Id, Assert.Single(nearest).Asset.Id);
+            Assert.InRange(nearest[0].DistanceMetres, 0, 0.01);
+
             Assert.Equal(6, (await catalog.GetAssetsAsync(search: suffix)).Count);
             await catalog.RemoveLinkAsync(links.Id);
         }
