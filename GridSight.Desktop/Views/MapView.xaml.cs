@@ -31,6 +31,9 @@ public partial class MapView : System.Windows.Controls.UserControl
         WorkPlanLayerButton.Visibility = Visibility.Visible;
         _hasWorkPlanLayer = false;
         _hasNetworkLayer = false;
+        _hasIntelligenceLayer = false;
+        IntelligenceLayerButton.Visibility = Visibility.Collapsed;
+        IntelligenceLayerButton.IsEnabled = false;
         FeatureNameText.Text = "No asset selected";
         FeatureTypeText.Text = "Select a network asset on the map.";
         FeatureDetailsText.Text = "Click a support, span or other mapped asset to inspect its attributes.";
@@ -62,6 +65,7 @@ public partial class MapView : System.Windows.Controls.UserControl
         WorkPlanLayerButton.Visibility = Visibility.Visible;
         _hasWorkPlanLayer = false;
         _hasIntelligenceLayer = false;
+        IntelligenceLayerButton.Visibility = Visibility.Visible;
         FeatureNameText.Text = "No feature selected";
         FeatureTypeText.Text = "Select a point, line or polygon on the map.";
         FeatureDetailsText.Text = "Click a map feature to inspect its attributes.";
