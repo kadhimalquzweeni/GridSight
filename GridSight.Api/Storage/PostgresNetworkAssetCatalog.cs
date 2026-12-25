@@ -5,7 +5,7 @@ using NpgsqlTypes;
 namespace GridSight.Api.Storage;
 
 /// <summary>PostGIS-backed network asset register. All geometries are stored in WGS84.</summary>
-public sealed class PostgresNetworkAssetCatalog : IAsyncDisposable
+public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
 {
     private readonly NpgsqlDataSource _dataSource;
     private readonly string _legacyPath;
