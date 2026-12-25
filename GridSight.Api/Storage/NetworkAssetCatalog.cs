@@ -9,7 +9,7 @@ public sealed record NetworkDatasetAssociation(Guid Id, Guid NetworkAssetId, Gui
 public sealed record NetworkAssetUpsertRequest(string AssetType, string Name, Guid? ParentId, string? ExternalReference,
     string? Status, string? GeometryGeoJson, Guid? FromSupportId, Guid? ToSupportId, Dictionary<string,string>? Properties);
 
-public sealed class NetworkAssetCatalog
+public sealed class NetworkAssetCatalog : INetworkAssetCatalog
 {
     private readonly string _root, _path;
     private readonly SemaphoreSlim _gate = new(1,1);
