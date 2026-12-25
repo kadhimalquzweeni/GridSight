@@ -263,39 +263,49 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
     {
         await EnsureReady(token);
         if (limit is < 1 or > 20000) throw new ArgumentOutOfRangeException(nameof(limit));
-        if (new[] { minX,minY,maxX,maxY }.Any(x => x.HasValue) &&
-            (!minX.HasValue || !minY.HasValue || !maxX.HasValue || !maxY.HasValue ||
-             !new[] { minX.Value,minY.Value,maxX.Value,maxY.Value }.All(double.IsFinite) ||
-             minX >= maxX || minY >= maxY || minX < -180 || maxX > 180 || minY < -90 || maxY > 90))
+        var bounds = new[] { minX, minY, maxX, maxY };
+        var hasAnyBound = bounds.Any(value => value.HasValue);
+        if (hasAnyBound && (bounds.Any(value => !value.HasValue)
+            || !bounds.All(value => double.IsFinite(value!.Value))
+            || minX!.Value >= maxX!.Value || minY!.Value >= maxY!.Value
+            || minX.Value < -180 || maxX.Value > 180 || minY.Value < -90 || maxY.Value > 90))
             throw new ArgumentException("A valid WGS84 bounding box is required.");
+
+        var filters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(type)) filters.Add("a.asset_type=@type");
+        if (networkId.HasValue)
+            filters.Add("(a.id=@network OR a.parent_id=@network OR a.parent_id IN " +
+                "(SELECT id FROM network_assets WHERE parent_id=@network) OR a.parent_id IN " +
+                "(SELECT c.id FROM network_assets c JOIN network_assets r ON c.parent_id=r.id WHERE r.parent_id=@network))");
+        if (hasAnyBound)
+            filters.Add("a.geometry IS NOT NULL AND a.geometry && ST_MakeEnvelope(@minX,@minY,@maxX,@maxY,4326)");
+        var where = filters.Count == 0 ? string.Empty : "WHERE " + string.Join(" AND ", filters);
+
         await using var connection = await _dataSource.OpenConnectionAsync(token);
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        command.CommandText = $"""
             WITH selected AS (
               SELECT a.* FROM network_assets a
-              WHERE (@type IS NULL OR a.asset_type=@type)
-                AND (@bbox IS NULL OR (a.geometry IS NOT NULL AND a.geometry && ST_MakeEnvelope(@minX,@minY,@maxX,@maxY,4326)))
-                AND (@network IS NULL OR a.id=@network OR a.parent_id=@network OR a.parent_id IN
-                    (SELECT id FROM network_assets WHERE parent_id=@network) OR a.parent_id IN
-                    (SELECT c.id FROM network_assets c JOIN network_assets r ON c.parent_id=r.id WHERE r.parent_id=@network))
+              {where}
               ORDER BY a.asset_type,a.name LIMIT @limit
             )
             SELECT jsonb_build_object('type','FeatureCollection','features',
               COALESCE(jsonb_agg(jsonb_build_object('type','Feature','id',id,
-                'geometry',CASE WHEN geometry IS NULL THEN NULL ELSE ST_AsGeoJSON(geometry)::jsonb END,
+                'geometry',ST_AsGeoJSON(geometry)::jsonb,
                 'properties',properties || jsonb_build_object('asset_id',id,'asset_type',asset_type,
                   'name',name,'status',status,'parent_id',parent_id,'external_reference',external_reference))), '[]'::jsonb))::text
             FROM selected WHERE geometry IS NOT NULL;
             """;
-        command.Parameters.AddWithValue("type",(object?)type??DBNull.Value);
-        command.Parameters.AddWithValue("network",(object?)networkId??DBNull.Value);
-        var hasBox=minX.HasValue;
-        command.Parameters.AddWithValue("bbox",hasBox);
-        command.Parameters.AddWithValue("minX",(object?)minX??DBNull.Value);
-        command.Parameters.AddWithValue("minY",(object?)minY??DBNull.Value);
-        command.Parameters.AddWithValue("maxX",(object?)maxX??DBNull.Value);
-        command.Parameters.AddWithValue("maxY",(object?)maxY??DBNull.Value);
-        command.Parameters.AddWithValue("limit",limit);
+        if (!string.IsNullOrWhiteSpace(type)) command.Parameters.AddWithValue("type", type);
+        if (networkId.HasValue) command.Parameters.AddWithValue("network", networkId.Value);
+        if (hasAnyBound)
+        {
+            command.Parameters.AddWithValue("minX", minX!.Value);
+            command.Parameters.AddWithValue("minY", minY!.Value);
+            command.Parameters.AddWithValue("maxX", maxX!.Value);
+            command.Parameters.AddWithValue("maxY", maxY!.Value);
+        }
+        command.Parameters.AddWithValue("limit", limit);
         return (string)(await command.ExecuteScalarAsync(token) ?? """{"type":"FeatureCollection","features":[]}""");
     }
 
