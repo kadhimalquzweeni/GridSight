@@ -50,7 +50,7 @@ public sealed class NetworkAssetCatalogTests
    var b=await c.CreateAsync(new("Support","B",circuit.Id,null,null,null,null,null,null));
    await c.CreateAsync(new("Span","A-B",circuit.Id,null,null,null,a.Id,b.Id,null));
    await Assert.ThrowsAsync<InvalidOperationException>(()=>c.DeleteAsync(a.Id));
-   await Assert.ThrowsAsync<InvalidOperationException>(()=>c.UpdateAsync(a.Id,new("Support","A",null,null,null,null,null,null,null)));
+   await Assert.ThrowsAsync<InvalidOperationException>(()=>c.UpdateAsync(a.Id,new("Support","A",otherCircuit.Id,null,null,null,null,null,null)));
   } finally {try{if(Directory.Exists(root))Directory.Delete(root,true);}catch(IOException){}}
  }
 }
