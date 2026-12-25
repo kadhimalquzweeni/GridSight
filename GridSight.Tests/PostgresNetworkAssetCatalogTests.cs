@@ -44,6 +44,8 @@ public sealed class PostgresNetworkAssetCatalogTests
         }
         finally
         {
+            foreach (var link in await catalog.GetLinksAsync(span.Id))
+                await catalog.RemoveLinkAsync(link.Id);
             await catalog.DeleteAsync(span.Id);
             await catalog.DeleteAsync(second.Id);
             await catalog.DeleteAsync(first.Id);
@@ -70,12 +72,17 @@ public sealed class PostgresNetworkAssetCatalogTests
 
         await using var catalog = new PostgresNetworkAssetCatalog(connectionString, root);
         await catalog.InitializeAsync();
-        Assert.Equal(network.Id, (await catalog.GetAssetAsync(network.Id))?.Id);
-        Assert.Equal(link.Id, Assert.Single(await catalog.GetLinksAsync(network.Id)).Id);
-
-        await catalog.RemoveLinkAsync(link.Id);
-        await catalog.DeleteAsync(network.Id);
-        Directory.Delete(root, true);
+        try
+        {
+            Assert.Equal(network.Id, (await catalog.GetAssetAsync(network.Id))?.Id);
+            Assert.Equal(link.Id, Assert.Single(await catalog.GetLinksAsync(network.Id)).Id);
+        }
+        finally
+        {
+            await catalog.RemoveLinkAsync(link.Id);
+            await catalog.DeleteAsync(network.Id);
+            try { Directory.Delete(root, true); } catch (IOException) { }
+        }
     }
 }
 
