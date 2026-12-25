@@ -83,7 +83,7 @@ public static class NetworkAssessmentPlanner
                 .OrderBy(item => item.Rank).ThenByDescending(item => item.Dataset.SurveyDate).ToArray();
             var current = currentMarked.Dataset is not null ? currentMarked.Dataset
                 : currentCandidates.FirstOrDefault().Dataset;
-            GridSightDataset? baseline = baselineMarked.Dataset;
+            GridSightDataset? baseline = compareLatestSurveys ? baselineMarked.Dataset : null;
             if (baseline is null && compareLatestSurveys && current is not null)
                 baseline = pointCloudLinks.Where(item => item.Dataset.Id != current.Id)
                     .OrderBy(item => item.Rank).ThenByDescending(item => item.Dataset.SurveyDate)
