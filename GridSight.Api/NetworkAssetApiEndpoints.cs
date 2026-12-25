@@ -26,39 +26,52 @@ public static class NetworkAssetApiEndpoints
                     request.CompareLatestSurveys);
                 var submitted = new List<object>();
                 var skipped = new List<object>();
-                foreach (var plan in plans)
+                var queuedCircuitCount = 0;
+                foreach (var plan in plans.Where(item => !item.IsReady))
+                    skipped.Add(new { plan.CircuitId, plan.CircuitName, reason = plan.SkipReason });
+                foreach (var plan in plans.Where(item => item.IsReady
+                    && item.BaselinePointCloudDatasetId.HasValue
+                    && !request.ConfirmVerticalReferenceCompatibility))
+                    skipped.Add(new { plan.CircuitId, plan.CircuitName,
+                        reason = "A baseline survey was resolved. Explicitly confirm compatible vertical units and reference before comparing surveys." });
+
+                // A network-level corridor and LiDAR dataset may be inherited by many
+                // circuits. Run that complete spatial extent once, not once per circuit.
+                var groups = plans.Where(item => item.IsReady
+                        && (!item.BaselinePointCloudDatasetId.HasValue || request.ConfirmVerticalReferenceCompatibility))
+                    .GroupBy(item => (item.CorridorDatasetId, item.InputDatasetId,
+                        item.InputDatasetType, item.BaselinePointCloudDatasetId));
+                foreach (var groupPlan in groups)
                 {
                     context.RequestAborted.ThrowIfCancellationRequested();
-                    if (!plan.IsReady)
-                    {
-                        skipped.Add(new { plan.CircuitId, plan.CircuitName, reason = plan.SkipReason });
-                        continue;
-                    }
-                    if (plan.BaselinePointCloudDatasetId.HasValue && !request.ConfirmVerticalReferenceCompatibility)
-                    {
-                        skipped.Add(new { plan.CircuitId, plan.CircuitName,
-                            reason = "A baseline survey was resolved. Explicitly confirm compatible vertical units and reference before comparing surveys." });
-                        continue;
-                    }
+                    var representative = groupPlan.First();
                     try
                     {
                         var jobId = await runtime.SubmitAsync(new SubmitAnalysisRequest
                         {
-                            CorridorDatasetId = plan.CorridorDatasetId,
-                            PointCloudDatasetId = plan.InputDatasetType == "PointCloud" ? plan.InputDatasetId : null,
-                            VegetationDatasetId = plan.InputDatasetType == "Vegetation" ? plan.InputDatasetId : null,
-                            BaselinePointCloudDatasetId = plan.BaselinePointCloudDatasetId,
+                            CorridorDatasetId = representative.CorridorDatasetId,
+                            PointCloudDatasetId = representative.InputDatasetType == "PointCloud" ? representative.InputDatasetId : null,
+                            VegetationDatasetId = representative.InputDatasetType == "Vegetation" ? representative.InputDatasetId : null,
+                            BaselinePointCloudDatasetId = representative.BaselinePointCloudDatasetId,
                             ConfirmVerticalReferenceCompatibility = request.ConfirmVerticalReferenceCompatibility,
                             BufferMeters = request.BufferMeters
                         }, context.RequestAborted);
-                        submitted.Add(new { plan.CircuitId, plan.CircuitName, plan.RouteName,
-                            plan.NetworkName, JobId = jobId, plan.InputDatasetType,
-                            plan.InputDatasetId, plan.BaselinePointCloudDatasetId });
+                        var circuitIds = groupPlan.Select(item => item.CircuitId).ToArray();
+                        var circuitNames = groupPlan.Select(item => item.CircuitName).ToArray();
+                        queuedCircuitCount += circuitIds.Length;
+                        submitted.Add(new
+                        {
+                            CircuitIds = circuitIds, CircuitNames = circuitNames,
+                            representative.RouteName, representative.NetworkName,
+                            JobId = jobId, representative.InputDatasetType,
+                            representative.InputDatasetId, representative.BaselinePointCloudDatasetId
+                        });
                     }
                     catch (Exception exception) when (exception is ArgumentException or FileNotFoundException
                         or InvalidOperationException)
                     {
-                        skipped.Add(new { plan.CircuitId, plan.CircuitName, reason = exception.Message });
+                        foreach (var item in groupPlan)
+                            skipped.Add(new { item.CircuitId, item.CircuitName, reason = exception.Message });
                     }
                 }
                 return Results.Accepted("/api/v1/jobs", new
@@ -66,7 +79,8 @@ public static class NetworkAssetApiEndpoints
                     assessmentId = Guid.NewGuid(),
                     selectedAssetId = request.AssetId,
                     requestedCircuitCount = plans.Count,
-                    queuedCircuitCount = submitted.Count,
+                    queuedCircuitCount,
+                    queuedJobCount = submitted.Count,
                     skippedCircuitCount = skipped.Count,
                     jobs = submitted,
                     skipped
