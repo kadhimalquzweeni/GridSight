@@ -141,7 +141,7 @@ def assess_network_vegetation_intelligence(
             components["clearance"] = 50.0 if distance <= 5 else 35.0 if distance <= 10 else 15.0 if distance <= 20 else 0.0
             evidence["clearance"] = components["clearance"]
         if span_id in growth_rank_by_span:
-            components["growth"] = 30.0 * growth_rank_by_span[span_id]
+            components["growth"] = float(30.0 * growth_rank_by_span[span_id])
             evidence["growth"] = components["growth"]
         if quality_score is not None:
             components["survey_quality"] = quality_score * 0.20
