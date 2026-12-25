@@ -15,6 +15,7 @@ public partial class NetworkExplorerView : UserControl
     private NetworkAssetDto? _selected;
     private bool _refreshing;
     public event Action<string>? StatusChanged;
+    public event Action<string>? NetworkMapReady;
     public NetworkExplorerView()
     {
         InitializeComponent();AssetsGrid.ItemsSource=_assets;LinksGrid.ItemsSource=_links;
@@ -28,6 +29,20 @@ public partial class NetworkExplorerView : UserControl
     }
     private async void Connect_Click(object sender,RoutedEventArgs e)=>await ConnectAsync();
     private async void Refresh_Click(object sender,RoutedEventArgs e)=>await RefreshAsync();
+    private async void OpenNetworkMap_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null) { SetStatus("Connect to the API first."); return; }
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "GridSight", "NetworkMap", "network-assets.geojson");
+            SetStatus("Loading network asset geometries from PostGIS…");
+            await _client.DownloadNetworkMapAsync(path);
+            NetworkMapReady?.Invoke(path);
+            SetStatus("Network map loaded.");
+        }
+        catch (Exception exception) { SetStatus(exception.Message); }
+    }
     private async void Search_Click(object sender,RoutedEventArgs e)=>await RefreshAsync();
     private async void Filter_Changed(object sender,SelectionChangedEventArgs e){if(_client is not null&&IsLoaded&&!_refreshing)await RefreshAsync();}
     private async Task ConnectAsync()
