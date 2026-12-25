@@ -779,8 +779,11 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        if (_isClosing) return;
+        // Keep the window alive while asynchronous resources are being released.
+        // Any additional close request during cleanup must also be cancelled.
         e.Cancel = true;
+        if (_isClosing) return;
+
         _isClosing = true;
         IsEnabled = false;
         try
@@ -790,6 +793,7 @@ public partial class MainWindow : Window
             if (_workerLease is not null) await _workerLease.DisposeAsync();
             if (_terminalProcess is { HasExited: false }) _terminalProcess.Kill(entireProcessTree: true);
             _terminalProcess?.Dispose();
+            _terminalProcess = null;
             if (!string.IsNullOrWhiteSpace(_terminalCompletionSignalPath) && File.Exists(_terminalCompletionSignalPath))
             {
                 try { File.Delete(_terminalCompletionSignalPath); }
@@ -805,8 +809,18 @@ public partial class MainWindow : Window
         {
             if (_ownsInstanceMutex) _instanceMutex?.ReleaseMutex();
             _instanceMutex?.Dispose();
-            Closing -= MainWindow_Closing;
-            Close();
+            _instanceMutex = null;
+            _ownsInstanceMutex = false;
+
+            // Do not call Close from inside the Closing event's async continuation.
+            // Dispatch the final close after WPF has completed the cancelled close.
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                new Action(() =>
+                {
+                    Closing -= MainWindow_Closing;
+                    Close();
+                }));
         }
     }
 }
