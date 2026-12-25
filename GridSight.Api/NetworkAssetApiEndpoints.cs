@@ -153,4 +153,4 @@ public static class NetworkAssetApiEndpoints
 }
 public sealed record NetworkDatasetLinkRequest(Guid DatasetId,string? Relationship);
 public sealed record NetworkNearestAssetsRequest(System.Text.Json.JsonElement Geometry, string? AssetType = null, double MaximumDistanceMetres = 500, int? Limit = null);
-public sealed record NetworkAssessmentRequest(Guid AssetId, bool CompareLatestSurveys = false, bool ConfirmVerticalReferenceCompatibility = false, double BufferMeters = 25);\n
+public sealed record NetworkAssessmentRequest(Guid AssetId, bool CompareLatestSurveys = false, bool ConfirmVerticalReferenceCompatibility = false, double BufferMeters = 25);
