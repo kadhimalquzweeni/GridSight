@@ -277,7 +277,7 @@ public partial class MainWindow : Window
     private static IReadOnlyCollection<AnalysisArtifact> DiscoverArtifacts(GridSightJobOptions options, string inputType, Guid runId, string outputDirectory)
     {
         var names = inputType == "LiDAR"
-            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "span_clearance_observations.csv", "span_risk_summary.csv", "vegetation_work_plan.csv", "vegetation_work_plan.geojson", "vegetation_work_plan.json", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "survey_quality_summary.json", "survey_quality_overview.csv", "survey_quality_components.csv", "survey_quality_by_corridor.csv", "vegetation_changes.geojson", "vegetation_growth.csv", "vegetation_change_summary.json", "vegetation_change_model.json", "conductor_scenarios.json", "scenario_clearance_observations.csv", "scenario_clearance_observations.geojson", "scenario_comparison.csv", "scenario_work_plan.csv", "network_model_reference.json", "network_model_high_temperature.json", "network_model_high_wind.json", "network_model_combined_stress.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
+            ? new[] { "corridor_preview.geojson", "nearby_lidar_vegetation.geojson", "network_assets.geojson", "network_clearance_observations.geojson", "point_cloud_summary.csv", "corridor_lidar_summary.csv", "network_clearance_summary.csv", "span_clearance_observations.csv", "span_risk_summary.csv", "vegetation_work_plan.csv", "vegetation_work_plan.geojson", "vegetation_work_plan.json", "network_vegetation_intelligence.csv", "network_vegetation_intelligence.geojson", "network_vegetation_intelligence.json", "network_model.json", "terrain_dtm.tif", "elevation_profile.csv", "terrain_summary.csv", "terrain_summary.json", "terrain_model.json", "survey_quality_summary.json", "survey_quality_overview.csv", "survey_quality_components.csv", "survey_quality_by_corridor.csv", "vegetation_changes.geojson", "vegetation_growth.csv", "vegetation_change_summary.json", "vegetation_change_model.json", "conductor_scenarios.json", "scenario_clearance_observations.csv", "scenario_clearance_observations.geojson", "scenario_comparison.csv", "scenario_work_plan.csv", "network_model_reference.json", "network_model_high_temperature.json", "network_model_high_wind.json", "network_model_combined_stress.json", "corridor_map.png", "report.html", "pdal_summary.json", "point_cloud_preview.ply" }
             : new[] { "corridor_preview.geojson", "nearby_vegetation.geojson", "summary.csv", "corridor_summary.csv", "corridor_map.png", "report.html" };
         return names.Select(name => Path.Combine(outputDirectory, name)).Where(File.Exists).Select(path =>
         {
@@ -375,8 +375,10 @@ public partial class MainWindow : Window
             : File.Exists(vectorObservations) ? vectorObservations : null;
 
         var workPlanPath = Path.Combine(outputDirectory, "vegetation_work_plan.geojson");
+        var intelligencePath = Path.Combine(outputDirectory, "network_vegetation_intelligence.geojson");
         MapView.LoadMap(corridorPreviewPath, observationsPath,
-            File.Exists(workPlanPath) ? workPlanPath : null);
+            File.Exists(workPlanPath) ? workPlanPath : null,
+            File.Exists(intelligencePath) ? intelligencePath : null);
     }
 
     private async Task RefreshHistoryAsync()
