@@ -72,17 +72,12 @@ public sealed class PostgresNetworkAssetCatalog : IAsyncDisposable
     private async Task MigrateLegacyJsonAsync(NpgsqlConnection connection, CancellationToken token)
     {
         if (!File.Exists(_legacyPath)) return;
-        await using (var check = connection.CreateCommand())
-        {
-            check.CommandText = "SELECT EXISTS(SELECT 1 FROM network_assets) OR EXISTS(SELECT 1 FROM network_dataset_associations);";
-            if ((bool)(await check.ExecuteScalarAsync(token) ?? false)) return;
-        }
         await using var stream = File.OpenRead(_legacyPath);
         var state = await JsonSerializer.DeserializeAsync<LegacyState>(stream, cancellationToken: token);
         if (state is null || ((state.Assets?.Count ?? 0) == 0 && (state.Links?.Count ?? 0) == 0)) return;
 
         await using var transaction = await connection.BeginTransactionAsync(token);
-        foreach (var asset in state.Assets ?? [])
+        foreach (var asset in (state.Assets ?? []).OrderBy(x => x.AssetType switch { "Network" => 0, "Route" => 1, "Circuit" => 2, "Support" => 3, "Span" => 4, _ => 5 }))
             await InsertAssetAsync(connection, (NpgsqlTransaction)transaction, asset, token);
         foreach (var link in state.Links ?? [])
         {
