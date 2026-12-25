@@ -34,6 +34,13 @@
             <Setter Property="SelectionBrush" Value="#397F9A8F"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="#18232B"/>
+                    <Setter Property="Foreground" Value="#91A1AA"/>
+                    <Setter Property="BorderBrush" Value="#354650"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Shared sizing keeps action buttons compact, readable and consistent. -->
@@ -503,16 +510,6 @@
             <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
             <Setter Property="Width" Value="12"/>
-        </Style>
-
-        <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="#18232B"/>
-                    <Setter Property="Foreground" Value="#91A1AA"/>
-                    <Setter Property="BorderBrush" Value="#354650"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
     </Application.Resources>
