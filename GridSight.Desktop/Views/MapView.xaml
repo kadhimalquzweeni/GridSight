@@ -15,6 +15,7 @@
                     <TextBlock x:Name="MapStatusText" Text="Waiting for analysis output" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="NetworkLayerButton" Content="●  Network assets" Width="132" Background="#244B4A" BorderBrush="#39B6A5" Margin="0,0,8,0" Visibility="Collapsed" Click="NetworkLayerButton_Click"/>
                     <Button x:Name="CorridorLayerButton" Content="●  Corridor" Width="112" Background="#244B4A" BorderBrush="#39B6A5" Margin="0,0,8,0" Click="CorridorLayerButton_Click"/>
                     <Button x:Name="ObservationLayerButton" Content="●  Observations" Width="132" Background="#4A3825" BorderBrush="#D69A50" Margin="0,0,8,0" Click="ObservationLayerButton_Click"/>
                     <Button x:Name="WorkPlanLayerButton" Content="●  Work plan" IsEnabled="False" Width="112" Background="#4A2927" BorderBrush="#E56F5B" Margin="0,0,16,0" Click="WorkPlanLayerButton_Click"/>
