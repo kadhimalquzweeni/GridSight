@@ -7,6 +7,19 @@ public static class NetworkAssetApiEndpoints
     public static RouteGroupBuilder MapGridSightNetworkAssetEndpoints(this RouteGroupBuilder api)
     {
         var group=api.MapGroup("/network");
+        group.MapGet("/map", async (string? type, Guid? networkId, double? minX, double? minY,
+            double? maxX, double? maxY, int? limit, GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            if (runtime.NetworkAssets is not PostgresNetworkAssetCatalog spatial)
+                return Results.Problem("Network map queries require PostgreSQL/PostGIS.", statusCode: 501);
+            try
+            {
+                var geoJson = await spatial.GetAssetsGeoJsonAsync(type, networkId, minX, minY, maxX, maxY,
+                    limit ?? 5000, context.RequestAborted);
+                return Results.Content(geoJson, "application/geo+json");
+            }
+            catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+        });
         group.MapGet("/assets",async(string? type,Guid? parentId,string? search,string? status,GridSightApiRuntime runtime,HttpContext context)=>
             Results.Ok(await runtime.NetworkAssets.GetAssetsAsync(type,parentId,search,status,context.RequestAborted)));
         group.MapGet("/assets/{id:guid}",async(Guid id,GridSightApiRuntime runtime,HttpContext context)=>{
