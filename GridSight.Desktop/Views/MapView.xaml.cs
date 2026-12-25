@@ -53,6 +53,11 @@ public partial class MapView : System.Windows.Controls.UserControl
     public void LoadMap(string corridorGeoJsonPath, string? observationsGeoJsonPath, string? workPlanGeoJsonPath = null)
     {
         MapCanvas.ClearLayers();
+        _hasNetworkLayer = false;
+        NetworkLayerButton.Visibility = Visibility.Collapsed;
+        CorridorLayerButton.Visibility = Visibility.Visible;
+        ObservationLayerButton.Visibility = Visibility.Visible;
+        WorkPlanLayerButton.Visibility = Visibility.Visible;
         _hasWorkPlanLayer = false;
         FeatureNameText.Text = "No feature selected";
         FeatureTypeText.Text = "Select a point, line or polygon on the map.";
