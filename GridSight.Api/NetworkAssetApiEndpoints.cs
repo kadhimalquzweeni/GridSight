@@ -7,6 +7,23 @@ public static class NetworkAssetApiEndpoints
     public static RouteGroupBuilder MapGridSightNetworkAssetEndpoints(this RouteGroupBuilder api)
     {
         var group=api.MapGroup("/network");
+        group.MapPost("/spatial/nearest", async (NetworkNearestAssetsRequest request,
+            GridSightApiRuntime runtime, HttpContext context) =>
+        {
+            if (runtime.NetworkAssets is not PostgresNetworkAssetCatalog spatial)
+                return Results.Problem("Nearest network asset searches require PostgreSQL/PostGIS.", statusCode: 501);
+            if (request.Geometry.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return Results.BadRequest(new { error = "Geometry must be a GeoJSON Point." });
+            try
+            {
+                var matches = await spatial.FindNearestAssetsAsync(request.Geometry.GetRawText(),
+                    request.AssetType, request.MaximumDistanceMetres, request.Limit ?? 25, context.RequestAborted);
+                return Results.Ok(matches);
+            }
+            catch (ArgumentOutOfRangeException exception) { return Results.BadRequest(new { error = exception.Message }); }
+            catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+            catch (System.Text.Json.JsonException exception) { return Results.BadRequest(new { error = exception.Message }); }
+        });
         group.MapGet("/map", async (string? type, Guid? networkId, double? minX, double? minY,
             double? maxX, double? maxY, int? limit, GridSightApiRuntime runtime, HttpContext context) =>
         {
@@ -53,3 +70,4 @@ public static class NetworkAssetApiEndpoints
     }
 }
 public sealed record NetworkDatasetLinkRequest(Guid DatasetId,string? Relationship);
+public sealed record NetworkNearestAssetsRequest(System.Text.Json.JsonElement Geometry, string? AssetType = null, double MaximumDistanceMetres = 500, int? Limit = null);
