@@ -53,6 +53,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | POST | `/api/v1/jobs` | Submit an analysis |
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
 | GET | `/api/v1/network/tree` | Browse Network → Route → Circuit → Span / Support hierarchy |
+| GET | `/api/v1/network/map?networkId={id}&minX={x}&minY={y}&maxX={x}&maxY={y}` | Return PostGIS-backed network asset GeoJSON, filtered by network, type and WGS84 bounds (PostgreSQL only) |
 | GET | `/api/v1/network/assets?type=Circuit&search=North` | Search network asset register |
 | POST / PUT / DELETE | `/api/v1/network/assets` | Create, update or delete network assets |
 | GET / POST | `/api/v1/network/assets/{id}/datasets` | List or link registered survey datasets |
@@ -280,3 +281,8 @@ This is single-worker coordination for one configured database, not a distribute
 - The dataset catalogue is stored as an atomic JSON file alongside uploaded source files; the analysis job and run history remain in SQLite or PostgreSQL. Back up both the database and dataset storage directory.
 - SQLite supports jobs, history and artifact retrieval. Spatial feature query endpoints require PostgreSQL/PostGIS.
 - Generated utility-network geometry, vegetation proximity and clearance values remain synthetic educational results. They are not certified engineering measurements and must not be used for real electrical safety or vegetation-management decisions.
+
+
+### Network map query
+
+The `GET /api/v1/network/map` endpoint returns a GeoJSON FeatureCollection for registered network assets that have geometry. Optional query parameters are `type`, `networkId`, `minX`, `minY`, `maxX`, `maxY` and `limit`. Bounding-box values must be supplied together and use WGS84 longitude/latitude. The default result limit is 5,000 (maximum 20,000). PostgreSQL deployments use the PostGIS GiST geometry index; SQLite deployments return HTTP 501 for this endpoint.
