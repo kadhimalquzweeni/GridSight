@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         HistoryView.RefreshHistoryButton.Click += RefreshHistory_Click;
         DatasetBrowserView.StatusChanged += (_, message) => DatabaseStatusText.Text = message;
         DatasetBrowserView.PointCloudPreviewReady += OpenDatasetPointCloudPreview;
+        NetworkExplorerView.StatusChanged += message => DatabaseStatusText.Text = message;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
