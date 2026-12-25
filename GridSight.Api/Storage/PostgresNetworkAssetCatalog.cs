@@ -5,6 +5,9 @@ using NpgsqlTypes;
 namespace GridSight.Api.Storage;
 
 /// <summary>PostGIS-backed network asset register. All geometries are stored in WGS84.</summary>
+public sealed record NetworkAssetSpatialMatch(NetworkAsset Asset, double DistanceMetres);
+
+/// <summary>PostGIS-backed network asset register. All geometries are stored in WGS84.</summary>
 public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
 {
     private readonly NpgsqlDataSource _dataSource;
@@ -307,6 +310,60 @@ public sealed class PostgresNetworkAssetCatalog : INetworkAssetCatalog
         }
         command.Parameters.AddWithValue("limit", limit);
         return (string)(await command.ExecuteScalarAsync(token) ?? """{"type":"FeatureCollection","features":[]}""");
+    }
+
+    public async Task<IReadOnlyList<NetworkAssetSpatialMatch>> FindNearestAssetsAsync(string pointGeoJson,
+        string? assetType = null, double maximumDistanceMetres = 500, int limit = 25,
+        CancellationToken token = default)
+    {
+        await EnsureReady(token);
+        if (string.IsNullOrWhiteSpace(pointGeoJson) || pointGeoJson.Length > 10000)
+            throw new ArgumentException("A GeoJSON Point is required.");
+        if (!double.IsFinite(maximumDistanceMetres) || maximumDistanceMetres <= 0 || maximumDistanceMetres > 100000)
+            throw new ArgumentOutOfRangeException(nameof(maximumDistanceMetres), "Maximum distance must be greater than zero and no more than 100,000 metres.");
+        if (limit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(limit), "Limit must be between 1 and 100.");
+
+        using (var document = JsonDocument.Parse(pointGeoJson))
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type)
+                || type.GetString() != "Point" || !root.TryGetProperty("coordinates", out var coordinates)
+                || coordinates.ValueKind != JsonValueKind.Array || coordinates.GetArrayLength() < 2
+                || coordinates[0].ValueKind != JsonValueKind.Number || coordinates[1].ValueKind != JsonValueKind.Number)
+                throw new ArgumentException("A GeoJSON Point with longitude and latitude coordinates is required.");
+            var longitude = coordinates[0].GetDouble();
+            var latitude = coordinates[1].GetDouble();
+            if (!double.IsFinite(longitude) || !double.IsFinite(latitude)
+                || longitude is < -180 or > 180 || latitude is < -90 or > 90)
+                throw new ArgumentException("Point coordinates must be valid WGS84 longitude and latitude.");
+        }
+
+        var matches = new List<NetworkAssetSpatialMatch>();
+        await using var connection = await _dataSource.OpenConnectionAsync(token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH query_point AS (
+                SELECT ST_SetSRID(ST_GeomFromGeoJSON(@point),4326)::geography AS geog
+            )
+            SELECT a.id,a.asset_type,a.name,a.parent_id,a.external_reference,a.status,
+                ST_AsGeoJSON(a.geometry)::text,a.from_support_id,a.to_support_id,a.properties::text,
+                a.created_at_utc,a.updated_at_utc,
+                ST_Distance(a.geometry::geography,q.geog) AS distance_metres
+            FROM network_assets a CROSS JOIN query_point q
+            WHERE a.geometry IS NOT NULL
+              AND (@type IS NULL OR a.asset_type=@type)
+              AND ST_DWithin(a.geometry::geography,q.geog,@distance)
+            ORDER BY ST_Distance(a.geometry::geography,q.geog),a.name
+            LIMIT @limit;
+            """;
+        command.Parameters.AddWithValue("point", pointGeoJson);
+        command.Parameters.AddWithValue("type", (object?)assetType ?? DBNull.Value);
+        command.Parameters.AddWithValue("distance", maximumDistanceMetres);
+        command.Parameters.AddWithValue("limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        while (await reader.ReadAsync(token))
+            matches.Add(new NetworkAssetSpatialMatch(ReadAsset(reader), reader.GetDouble(12)));
+        return matches;
     }
 
     private async Task EnsureReady(CancellationToken token) { if (!_initialized) await InitializeAsync(token); }
