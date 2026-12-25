@@ -161,7 +161,7 @@ def assess_network_vegetation_intelligence(
         growth = growth_by_span.get(span_id, {})
         rows.append({
             "span_id": span_id,
-            "corridor_id": source.get("corridor_id"),
+            "corridor_id": None if pd.isna(source.get("corridor_id")) else str(source.get("corridor_id")),
             "screening_score": score,
             "review_band": band,
             "source_work_plan_priority": source.get("priority"),
