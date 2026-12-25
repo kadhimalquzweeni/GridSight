@@ -4,7 +4,7 @@ GridSight can submit a coordinated batch of existing analysis jobs from the Netw
 
 ## Dataset inheritance and resolution
 
-For each circuit, the planner checks links on the circuit first, then its parent route and network, and finally linked spans. Support-level links are not used as analysis inputs. A circuit-specific link takes precedence over an inherited link.
+For each circuit, the planner checks links on the circuit first, then its parent route and network. Span- and support-level links are not used as analysis inputs until the processing engine can clip source data to individual asset geometry. A circuit-specific link takes precedence over an inherited link.
 
 - A registered **Corridor** dataset is required.
 - A **PointCloud** dataset is preferred when available; otherwise a **Vegetation** dataset is used.
