@@ -54,6 +54,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:5080/health"
 | POST | `/api/v1/datasets/{datasetType}` | Stream a Corridor, Vegetation or PointCloud file into managed storage |
 | GET | `/api/v1/network/tree` | Browse Network → Route → Circuit → Span / Support hierarchy |
 | GET | `/api/v1/network/map?networkId={id}&minX={x}&minY={y}&maxX={x}&maxY={y}` | Return PostGIS-backed network asset GeoJSON, filtered by network, type and WGS84 bounds (PostgreSQL only) |
+| POST | `/api/v1/network/spatial/nearest` | Find nearest mapped assets to a WGS84 point using geography distance in metres (PostgreSQL only) |
 | GET | `/api/v1/network/assets?type=Circuit&search=North` | Search network asset register |
 | POST / PUT / DELETE | `/api/v1/network/assets` | Create, update or delete network assets |
 | GET / POST | `/api/v1/network/assets/{id}/datasets` | List or link registered survey datasets |
@@ -286,3 +287,6 @@ This is single-worker coordination for one configured database, not a distribute
 ### Network map query
 
 The `GET /api/v1/network/map` endpoint returns a GeoJSON FeatureCollection for registered network assets that have geometry. Optional query parameters are `type`, `networkId`, `minX`, `minY`, `maxX`, `maxY` and `limit`. Bounding-box values must be supplied together and use WGS84 longitude/latitude. The default result limit is 5,000 (maximum 20,000). PostgreSQL deployments use the PostGIS GiST geometry index; SQLite deployments return HTTP 501 for this endpoint.
+
+
+The nearest-asset request body contains a GeoJSON `Point`, optional `assetType`, `maximumDistanceMetres` (default 500, maximum 100,000) and `limit` (default 25, maximum 100). The response contains the matching asset records and `distanceMetres` values calculated by PostGIS geography functions. Only assets with geometry are eligible.
