@@ -3,6 +3,7 @@ using Xunit;
 
 namespace GridSight.Tests;
 
+[Collection("PostGIS network asset catalogue")]
 public sealed class PostgresNetworkAssetCatalogTests
 {
     [Fact]
@@ -77,3 +78,6 @@ public sealed class PostgresNetworkAssetCatalogTests
         Directory.Delete(root, true);
     }
 }
+
+[CollectionDefinition("PostGIS network asset catalogue", DisableParallelization = true)]
+public sealed class PostgisNetworkAssetCollection;
