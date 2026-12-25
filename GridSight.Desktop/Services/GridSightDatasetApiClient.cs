@@ -27,6 +27,15 @@ public sealed class GridSightDatasetApiClient : IDisposable
         _http.Timeout = TimeSpan.FromMinutes(15);
     }
 
+    public async Task<NetworkAssessmentBatchDto> SubmitNetworkAssessmentAsync(
+        NetworkAssessmentRequestDto request, CancellationToken token = default)
+    {
+        using var response = await _http.PostAsJsonAsync("api/v1/network/assessments", request, JsonOptions, token);
+        await EnsureSuccessAsync(response, token);
+        return await response.Content.ReadFromJsonAsync<NetworkAssessmentBatchDto>(JsonOptions, token)
+            ?? throw new InvalidDataException("The API returned an empty network assessment response.");
+    }
+
     public async Task DownloadNetworkMapAsync(string destinationPath, Guid? networkId = null, CancellationToken token = default)
     {
         var fullPath = Path.GetFullPath(destinationPath);
@@ -348,4 +357,39 @@ public sealed record NetworkDatasetLinkDto
     public string DatasetType { get; init; } = string.Empty;
     public DateOnly? SurveyDate { get; init; }
     public int Version { get; init; }
+}
+
+public sealed record NetworkAssessmentRequestDto
+{
+    public Guid AssetId { get; init; }
+    public bool CompareLatestSurveys { get; init; }
+    public bool ConfirmVerticalReferenceCompatibility { get; init; }
+    public double BufferMeters { get; init; } = 25;
+}
+public sealed record NetworkAssessmentBatchDto
+{
+    public Guid AssessmentId { get; init; }
+    public Guid SelectedAssetId { get; init; }
+    public int RequestedCircuitCount { get; init; }
+    public int QueuedCircuitCount { get; init; }
+    public int SkippedCircuitCount { get; init; }
+    public List<NetworkAssessmentJobDto> Jobs { get; init; } = [];
+    public List<NetworkAssessmentSkippedDto> Skipped { get; init; } = [];
+}
+public sealed record NetworkAssessmentJobDto
+{
+    public Guid CircuitId { get; init; }
+    public string CircuitName { get; init; } = string.Empty;
+    public string RouteName { get; init; } = string.Empty;
+    public string NetworkName { get; init; } = string.Empty;
+    public Guid JobId { get; init; }
+    public string? InputDatasetType { get; init; }
+    public Guid? InputDatasetId { get; init; }
+    public Guid? BaselinePointCloudDatasetId { get; init; }
+}
+public sealed record NetworkAssessmentSkippedDto
+{
+    public Guid CircuitId { get; init; }
+    public string CircuitName { get; init; } = string.Empty;
+    public string Reason { get; init; } = string.Empty;
 }
